@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { collectSmarkets } from './smarkets.mjs';
 import { collectMatchbook } from './matchbook.mjs';
+import { collectIddaa } from './iddaa.mjs';
 import { collectFixtures, fetchMainSeason, fetchExtra, MAIN_DIVS, EXTRA, HIST_FIELDS, seasonsFrom } from './footballdata.mjs';
 import { explain, sleep } from './http.mjs';
 import { splitSlug, mbSlug, FD_SLUG, normSlug } from './leagues.mjs';
@@ -61,6 +62,12 @@ async function runSources() {
     setSrc('sm', { state: fetched.sm.events.length ? 'ok' : 'no_data', matches: s.events, odds: s.selections, requests: s.requests, marketsListed: s.markets, marketsQuoted: s.quotedMarkets, marketsSkipped: s.skippedMarkets,
       message: s.errors.length ? `Kısmi hata: ${s.errors.slice(0, 3).join(' | ')}` : s.skippedMarkets ? `Dakikada 20 fiyat isteği sınırı nedeniyle bu turda ${s.skippedMarkets} uzak/ikincil piyasanın fiyatı alınmadı (öncelik: yakın maçlar ve ana piyasalar).` : '' });
   } catch (e) { log('SM HATA', e.message); setSrc('sm', { state: e.status === 403 ? 'blocked' : 'temp_error', message: explain(e) }); }
+  try {
+    log('iddaa (resmî bülten)...');
+    fetched.id = await collectIddaa({ now: NOW });
+    const s = fetched.id.stats;
+    setSrc('id', { state: s.events ? 'ok' : 'no_data', matches: s.events, odds: s.selections, requests: s.requests, message: s.events ? '' : 'Bülten yanıt verdi ama futbol maçı yok.' });
+  } catch (e) { log('IDDAA HATA', e.message); setSrc('id', { state: e.status === 403 || e.status === 401 ? 'blocked' : 'temp_error', message: explain(e) }); }
   const lastFx = Date.parse(src('fd').lastFixtures || 0);
   if (NOW - lastFx > CFG.fixturesEveryHours * 36e5 || !fs.existsSync(path.join(DIR, 'state/fd_fixtures.json'))) {
     try {
@@ -137,6 +144,7 @@ function loadHistory() {
 function leagueOf0(ev) {
   if (ev.src === 'sm') return { slug: normSlug(ev.compSlug), ...splitSlug(ev.compSlug) };
   if (ev.src === 'mb') { const s = normSlug(mbSlug(ev.compName, ev.countryName)); return { slug: s, ...splitSlug(s), league: ev.compName.replace(new RegExp(`^${ev.countryName}\\s*`), '') || ev.compName }; }
+  if (ev.src === 'id') return { slug: `iddaa-${ev.ci ?? 0}`, countryKey: '', country: 'Diğer (yalnız iddaa bülteninde)', league: `iddaa lig kodu ${ev.ci ?? '?'}` };
   return { slug: FD_SLUG[ev.div] || `fd-${ev.div}`, countryKey: '', country: ev.country, league: ev.league };
 }
 // Aynı lig her kaynakta tek adla görünsün: football-data Türkçe adı > ilk görülen ad (kalıcı)
@@ -153,7 +161,7 @@ function leagueOf(ev) {
 function mergeEvents() {
   const reg = state.reg, map = state.map;
   const touched = new Set();
-  const order = [['sm', fetched.sm?.events], ['mb', fetched.mb?.events], ['fd', fetched.fd?.events]];
+  const order = [['sm', fetched.sm?.events], ['mb', fetched.mb?.events], ['fd', fetched.fd?.events], ['id', fetched.id?.events]];
   for (const [s, evs] of order) {
     for (const ev of evs || []) {
       const key = `${s}:${ev.sid}`;
@@ -187,7 +195,8 @@ function mergeEvents() {
         if (Math.abs(Date.parse(ev.kickoff) - Date.parse(r.k)) > 3 * 36e5) r.moved = { from: r.k, to: ev.kickoff, t: NOW_ISO };
         r.k = ev.kickoff;
       }
-      if (s !== 'fd' && r.lg?.startsWith('fd-')) { r.lg = lg.slug; r.co = lg.country; r.lgName = lg.league; }
+      if (s !== 'fd' && s !== 'id' && (r.lg?.startsWith('fd-') || r.lg?.startsWith('iddaa-'))) { r.lg = lg.slug; r.co = lg.country; r.lgName = lg.league; }
+      if (s === 'fd' && r.lg?.startsWith('iddaa-') && !lg.slug.startsWith('fd-')) { r.lg = lg.slug; r.co = lg.country; r.lgName = lg.league; }
       if (s === 'sm' && ev.url) r.url = ev.url;
       if (ev.state === 'live' && r.st !== 'ft') r.st = 'live';
       r.seen = { ...(r.seen || {}), [s]: NOW_ISO };
@@ -223,6 +232,7 @@ function recordOdds() {
   let n = 0;
   for (const o of fetched.sm?.odds || []) { const id = m[`sm:${o.eid}`]; if (id) { addOdds(id, 'sm', 'Smarkets', o); n++; } }
   for (const o of fetched.mb?.odds || []) { const id = m[`mb:${o.eid}`]; if (id) { addOdds(id, 'mb', 'Matchbook', o); n++; } }
+  for (const o of fetched.id?.odds || []) { const id = m[`id:${o.eid}`]; if (id) { addOdds(id, 'id', 'iddaa', o); n++; } }
   if (fetched.fd && !fetched.fd.cached) for (const ev of fetched.fd.events) { const id = m[`fd:${ev.sid}`]; if (id) for (const o of ev.odds) { addOdds(id, 'fd', o.bk, o); n++; } }
   log(`Oran kaydı: ${n}`);
 }
@@ -286,6 +296,7 @@ function buildQ(f) {
     const k = `${p.mk}|${p.line ?? ''}|${p.sel}`;
     const fl = [pre[0][1], pre[pre.length - 1][1]];
     if (p.src === 'fd') { const s = BK2SRC[p.bk]; if (s) (q[s] ||= {})[k] = fl; }
+    else if (p.src === 'id') (q.iddaa ||= {})[k] = fl;
     else if ((f.liq[key] ?? 0) >= 5 || p.mk === '1x2') ((exch[p.src] ||= {})[k] = fl);
   }
   // Borsa MS üçlüsü tutarsızsa (toplam ima olasılığı %108 üstü / %97 altı = işlem yok denecek kadar ince piyasa) özetlere alınmaz
@@ -343,6 +354,19 @@ function srcDiff(q) {
   return { sel: ['1', 'X', '2'][i], d: Math.round(d[i] * 1000) / 1000 };
 }
 
+function trDiff(q) {
+  const t = q.iddaa, e = q.exch;
+  if (!t || !e) return null;
+  let best = null;
+  for (const [mk, line, sels, names] of [['1x2', '', ['1', 'X', '2'], ['MS 1', 'MS X', 'MS 2']], ['ou', '2.5', ['O', 'U'], ['2,5 Üst', '2,5 Alt']], ['btts', '', ['Y', 'N'], ['KG Var', 'KG Yok']]]) {
+    const to = sels.map((x) => t[`${mk}|${line}|${x}`]?.[1]), eo = sels.map((x) => e[`${mk}|${line}|${x}`]?.[1]);
+    const pt = fairProbs(to), pe = fairProbs(eo);
+    if (!pt || !pe) continue;
+    pt.forEach((p, i) => { const d = p - pe[i]; if (!best || Math.abs(d) > Math.abs(best.d)) best = { mk, sel: sels[i], label: names[i], d: Math.round(d * 1000) / 1000, io: to[i], eo: eo[i] }; });
+  }
+  return best;
+}
+
 // ------------------------------------------------------------------ Ana akış
 async function main() {
   log('Başlıyor', DIR);
@@ -355,8 +379,8 @@ async function main() {
   scoresFromHistory(files);
   markNoResult();
   for (const r of Object.values(state.reg)) {
-    if (!r.lg?.startsWith('fd-')) r.lg = normSlug(r.lg);
-    const n = (state.lgNames ||= {})[r.lg] ||= FD_NAMES[r.lg] || (r.lg?.startsWith('fd-') ? { country: r.co, league: r.lgName } : { ...splitSlug(r.lg), league: r.lgName });
+    if (!r.lg?.startsWith('fd-') && !r.lg?.startsWith('iddaa-')) r.lg = normSlug(r.lg);
+    const n = (state.lgNames ||= {})[r.lg] ||= FD_NAMES[r.lg] || (r.lg?.startsWith('fd-') || r.lg?.startsWith('iddaa-') ? { country: r.co, league: r.lgName } : { ...splitSlug(r.lg), league: r.lgName });
     r.co = n.country; r.lgName = n.league;
   }
 
@@ -417,6 +441,10 @@ async function main() {
       const when = fdT ? `football-data ortalaması en son ${trDateTime(minToIso(fdT))} tarihinde dosyadan okundu, dosyadaki oranın gerçek zamanı bilinmiyor` : 'football-data oran zamanı bilinmiyor';
       entry.flags.push(['srcdiff', `Borsa (şimdi) ile piyasa ortalaması MS ${sd.sel} için ${(sd.d * 100).toFixed(1).replace('.', ',')} puan farklı. ${when}; fark zaman farkından kaynaklanabilir`]);
     }
+    // Avrupa (borsa) – iddaa: aynı turda çekilen oranlar, marjsız olasılık farkı
+    const td = trDiff(q);
+    entry.trDiff = td;
+    if (td && Math.abs(td.d) >= 0.05) entry.flags.push(['trdiff', `iddaa ile Avrupa borsası ${td.label} için ${(Math.abs(td.d) * 100).toFixed(1).replace('.', ',')} puan farklı: iddaa bu sonuca ${td.d > 0 ? 'daha YÜKSEK' : 'daha DÜŞÜK'} ihtimal veriyor (iddaa ${td.io.toFixed(2).replace('.', ',')}, borsa ${td.eo.toFixed(2).replace('.', ',')}). Aynı turda çekildi.`]);
     const xm = crossMarket(q);
     if (xm.length) entry.flags.push(['xmkt', xm[0]]);
     if (entry.simN >= 30) entry.flags.push(['hist', `${entry.simN} benzer olasılıklı geçmiş maç`]);

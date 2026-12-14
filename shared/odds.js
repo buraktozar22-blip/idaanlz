@@ -37,4 +37,4 @@ export function prematchEnds(series) {
 export const minToIso = (m) => new Date(m * 60000).toISOString();
 export const isoToMin = (iso) => Math.round(Date.parse(iso) / 60000);
 
-export const SRC_NAMES = { sm: 'Smarkets (borsa)', mb: 'Matchbook (borsa)', fd: 'football-data.co.uk' };
+export const SRC_NAMES = { sm: 'Smarkets (borsa)', mb: 'Matchbook (borsa)', fd: 'football-data.co.uk', id: 'iddaa (resmî bülten)' };

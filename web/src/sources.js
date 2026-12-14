@@ -29,16 +29,18 @@ export const SOURCES = [
     test: 'Başarılı: 184 yaklaşan maç (21 lig) + ek liglerde yaklaşan maçlar; geçmiş CSV dosyaları okundu.',
   },
   {
-    id: 'nesine', name: 'Nesine.com', url: 'https://www.nesine.com/', auto: false, state: 'user_transfer',
+    id: 'nesine', name: 'Nesine.com', url: 'https://www.nesine.com/', auto: false, state: 'user_transfer', note: 'Nesine’deki iddaa oranları, yukarıdaki iddaa.com resmî bülteniyle aynıdır ve otomatik toplanır. Yer imiyle aktarma artık gerekmez (isteğe bağlı).',
     data: 'iddaa programı ve oranları (MS, İY, 2Y, çifte şans, alt/üst 0,5–4,5, İY alt/üst, takım golleri, KG, İY KG, İY/MS, tek/çift)', free: 'Ücretsiz', key: 'Gerekmiyor',
     terms: 'Sunucu (GitHub) Nesine’ye bağlanmaz: www.nesine.com/robots.txt “//bulten.nesine.com*” ve “//api.nesine.com*” için botlara izin vermiyor. Bülten, kullanıcı Nesine sayfası açıkken “Nesine aktar” yer imine dokununca KULLANICININ KENDİ TARAYICISINDA okunur (Nesine sayfasının kendisinin de yüklediği cdnbulten.nesine.com bülteni) ve yalnızca o telefonda saklanır.',
     test: 'Biçim, glorks111/iddaa deposundaki kayıtlı gerçek Nesine bülteni dosyalarıyla test edildi. Canlı aktarım kullanıcının telefonunda yapılır; bu sunucudan Nesine’ye istek atılmadı.',
   },
   {
-    id: 'iddaa', name: 'iddaa.com (resmî iddaa sitesi)', url: 'https://www.iddaa.com/bilgi/uyelik-sozlesmesi', auto: false, state: 'not_permitted',
-    data: 'iddaa programı/oranları (Nesine dahil tüm bayilerde aynı merkezi oranlar)', free: '—', key: '—',
-    terms: 'Üyelik Sözleşmesi md. 3.26: “otomatik program, robot, web crawler, örümcek, veri madenciliği … gibi ‘screen scraping’ yazılımları” ile içeriğin izinsiz kopyalanması yasak.',
-    test: 'Bağlanılmadı (şartlar izin vermiyor).',
+    id: 'id', name: 'iddaa.com (resmî iddaa bülteni)', url: 'https://www.iddaa.com/', auto: true,
+    data: 'Resmî iddaa programı ve oranları: MS, İY, 2Y, çifte şans (MS/İY), alt/üst 0,5–4,5, İY alt/üst, takım golleri, KG, İY KG, İY/MS, tek/çift. Nesine, Bilyoner, Misli vb. tüm bayilerde aynı oranlar.',
+    free: 'Ücretsiz', key: 'Gerekmiyor',
+    terms: 'www.iddaa.com/robots.txt claude-code dahil yapay zekâ ajanlarına “Allow: /” diyor; oranları veren sportsbookv2.iddaa.com’da robots.txt yok. Not: iddaa.com Üyelik Sözleşmesi md. 3.26 üyeler için robotla içerik toplamayı yasaklıyor; toplayıcı üye hesabı kullanmaz. Tur başına tek istek (~30 dk’da bir).',
+    test: '14.12.2026: istek başarılı (HTTP 200), 214 futbol maçı, 5.633 oran. Nesine’de görünen oran = bültendeki “wodd” alanı (kayıtlı Nesine bülteniyle 8/8 piyasa birebir aynı).',
+    markets: 'MS, İY, 2Y, ÇŞ, İY ÇŞ, A/Ü, İY A/Ü, ev/dep gol A/Ü, KG, İY KG, İY/MS, tek/çift',
   },
   {
     id: 'oddspapi', name: 'OddsPapi', url: 'https://oddspapi.io/', auto: false, state: 'paid',

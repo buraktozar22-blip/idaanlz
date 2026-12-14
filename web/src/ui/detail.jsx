@@ -16,7 +16,7 @@ const SEL_ORDER = (mk, a, b) => {
   return a.localeCompare(b, 'tr');
 };
 const BK_SHORT = { 'Piyasa ortalaması': 'Ort.', 'En yüksek (piyasa)': 'En yük.', 'Betfair Exchange': 'Betfair', 'Paddy Power': 'PaddyP' };
-const colName = (src, bk) => (src === 'fd' ? BK_SHORT[bk] || bk : bk);
+const colName = (src, bk) => (src === 'fd' ? BK_SHORT[bk] || bk : src === 'id' ? 'iddaa (resmî)' : bk);
 
 /** f.odds -> { mk: { line: { sel: { col: {o, first, live, t, n, liq} } } } } */
 function structure(f) {
@@ -32,7 +32,7 @@ function structure(f) {
     ((S[p.mk] ||= {})[p.line ?? ''] ||= {})[p.sel] ||= {};
     S[p.mk][p.line ?? ''][p.sel][col] = cell;
   }
-  const order = ['sm|Smarkets', 'mb|Matchbook'];
+  const order = ['id|iddaa', 'sm|Smarkets', 'mb|Matchbook'];
   const colList = [...cols.keys()].sort((a, b) => (order.indexOf(a) + 1 || 9) - (order.indexOf(b) + 1 || 9) || a.localeCompare(b));
   return { S, cols: colList, colNames: cols };
 }
@@ -118,11 +118,13 @@ function MovementFor({ cells, mk, l, sel, colNames, series }) {
 function Compare({ S, colNames, f }) {
   const blocks = [['1x2', '', ['1', 'X', '2']], ['ht1x2', '', ['1', 'X', '2']], ['ou', '2.5', ['O', 'U']], ['btts', '', ['Y', 'N']], ['dc', '', ['1X', '12', 'X2']]];
   const nes = nesineRows(f);
+  const hasIddaa = Object.keys(f.odds || {}).some((k) => k.startsWith('id|'));
   return (
     <div>
+      {hasIddaa ? <Note kind="ok"><b>iddaa (resmî):</b> iddaa.com resmî bülteninden otomatik çekilir (~30 dk’da bir). iddaa oranları merkezden belirlenir; <b>Nesine, Bilyoner, Misli’de görünen oranla aynıdır</b> (kayıtlı Nesine bülteniyle 8/8 piyasa birebir doğrulandı). Küçük sayılar Avrupa borsasına göre farktır.</Note> : null}
       {nes?.x ? <Note kind="ok"><b>Nesine:</b> senin tarayıcından aktardığın bülten (Nesine maçı: {nes.x.h} – {nes.x.a}). Son aktarım {trDateTime(new Date(nes.x.seen * 60000).toISOString())}. Oranlar aktarma anına aittir.</Note>
         : nes?.uncertain ? <Note kind="warn"><b>Nesine:</b> aktarılan bültende benzer bir maç var ({nes.uncertain.h} – {nes.uncertain.a}) ama eşleşmeden emin olunamadığı için gösterilmiyor.</Note>
-        : <Note kind="warn"><b>Nesine:</b> bu maç için aktarılmış Nesine oranı yok — karşılaştırma yapılamıyor. Nesine oranını görmek için <a href="#/nesine">Nesine aktar</a> sayfasındaki adımları izle (veriyi senin tarayıcın alır, sunucumuz Nesine’ye bağlanmaz).</Note>}
+        : hasIddaa ? null : <Note kind="warn"><b>iddaa/Nesine:</b> bu maç iddaa bülteninde bulunamadı (iddaa bu maçı açmamış olabilir) ve aktarılmış Nesine oranı yok — karşılaştırma yapılamıyor. Nesine oranını görmek için <a href="#/nesine">Nesine aktar</a> sayfasındaki adımları izle (veriyi senin tarayıcın alır, sunucumuz Nesine’ye bağlanmaz).</Note>}
       {blocks.map(([mk, l, sels]) => {
         const lines = S[mk]?.[l];
         const nk = (s) => nes?.o?.[`${mk}|${l}|${s}`];
@@ -144,7 +146,7 @@ function Compare({ S, colNames, f }) {
                 {rows.map((r) => <tr><td>{colNames.get(r.c)}</td>{r.os.map((o, i) => <td>{fmtO(o)}{ref && o && !/^(sm|mb)\|/.test(r.c) ? <small class={o > ref[i] ? 'up' : 'dn'}> {o > ref[i] ? '+' : ''}{(o - ref[i]).toFixed(2).replace('.', ',')}</small> : null}</td>)}<td>{r.m == null ? 'hesaplanamaz' : fmtP(r.m)}</td><td><small>{r.t ? trDateTime(new Date(r.t * 60000).toISOString()) : '—'}</small></td></tr>)}
                 {nRow.some(Boolean)
                   ? <tr class="nes"><td><b>Nesine</b></td>{nRow.map((o, i) => { const s = nk(sels[i]); const ch = s && s.n > 1 ? s.last[1] - s.first[1] : 0; return <td><b>{fmtO(o)}</b>{ref && o ? <small class={o > ref[i] ? 'up' : 'dn'}> {o > ref[i] ? '+' : ''}{(o - ref[i]).toFixed(2).replace('.', ',')}</small> : null}{ch ? <small class={ch < 0 ? 'dn' : 'up'}><br />ilk {fmtO(s.first[1])}</small> : null}</td>; })}<td>{margin(nRow) == null ? '—' : fmtP(margin(nRow))}</td><td><small>{trDateTime(new Date(Math.max(...sels.map((s) => nk(s)?.last[0] || 0)) * 60000).toISOString())}</small></td></tr>
-                  : <tr class="nes"><td>Nesine</td><td colSpan={sels.length + 2}>veri yok — karşılaştırma yapılamıyor</td></tr>}
+                  : hasIddaa ? null : <tr class="nes"><td>iddaa/Nesine</td><td colSpan={sels.length + 2}>veri yok — karşılaştırma yapılamıyor</td></tr>}
               </tbody>
             </table></div>
             {ref ? <p class="muted small">Küçük sayılar: bahis şirketinin oranı ile borsa ortalaması ({ref.map(fmtO).join(' / ')}) arasındaki fark. Borsa oranları komisyon öncesidir; bahisçi oranları marj içerir, bu yüzden genelde daha düşüktür. Fark tek başına “değerli bahis” veya kesin kazanç anlamına gelmez.</p> : <p class="muted small">Borsa tarafında tam set olmadığı için fark hesaplanmadı.</p>}
@@ -280,7 +282,7 @@ export function Detail({ id, idx }) {
         {(f.flags || []).length ? <div class="flags">{f.flags.map(([k, t]) => <div class="flag"><Badge kind="flag">{FLAG_TR[k]}</Badge> {t}</div>)}</div> : null}
       </div>
 
-      <Section title="Avrupa – Nesine karşılaştırması">
+      <Section title="Avrupa – iddaa (Nesine) karşılaştırması">
         <Compare S={S.S} colNames={S.colNames} f={f} />
       </Section>
 

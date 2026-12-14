@@ -14,7 +14,7 @@ export function OddsMini({ m }) {
     const v = ['1', 'X', '2'].map((s) => q?.[`1x2||${s}`]);
     if (v.some(Boolean)) rows.push([label, v]);
   };
-  add('Borsa', 'exch'); add('Ort.', 'avg');
+  add('iddaa', 'iddaa'); add('Borsa', 'exch'); if (rows.length < 2) add('Ort.', 'avg');
   if (!rows.length) return <div class="odds-mini muted">MS oranı yok</div>;
   return (
     <div class="odds-mini">

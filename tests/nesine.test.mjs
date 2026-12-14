@@ -23,3 +23,22 @@ test('yer imi kodu tek satır ve uygulama adresini içerir', () => {
   assert.ok(!b.includes('\n'));
   assert.ok(b.includes('https://glorks111.github.io/mkm/'));
 });
+
+import { normIddaa } from '../collector/iddaa.mjs';
+test('iddaa bülteni: wodd kullanılır, kapalı oran atılır, futbol dışı atlanır', () => {
+  const json = { data: { events: [
+    { i: 3365992, hn: 'B. Leverkusen', an: 'Beşiktaş', sid: 1, d: 1796932800, ci: 10015, m: [
+      { st: 1, sov: '0', o: [{ no: 1, odd: 1.3, wodd: 1.27 }, { no: 2, odd: 5.2, wodd: 5.03 }, { no: 3, odd: 5.9, wodd: 5.79 }] },
+      { st: 101, sov: '2.5', o: [{ no: 1, odd: 3.1, wodd: 3.02 }, { no: 2, odd: 1.18, wodd: 1.15 }] },
+      { st: 101, sov: '1.5', o: [{ no: 1, odd: 7.08, wodd: 6.9 }, { no: 2, odd: 1.0, wodd: 1.0 }] },
+    ] },
+    { i: 1, hn: 'A', an: 'B', sid: 2, d: 1796932800, m: [] },
+  ] } };
+  const r = normIddaa(json, { now: 1796900000000 });
+  assert.equal(r.events.length, 1);
+  const o = Object.fromEntries(r.odds.map((x) => [`${x.mk}|${x.line ?? ''}|${x.sel}`, x.o]));
+  assert.equal(o['1x2||1'], 1.27);
+  assert.equal(o['ou|2.5|U'], 3.02);
+  assert.equal(o['ou|1.5|O'], undefined);
+  assert.equal(r.events[0].kickoff, '2026-12-10T20:00:00.000Z');
+});
