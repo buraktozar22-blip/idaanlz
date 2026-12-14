@@ -151,6 +151,9 @@ export async function collectSmarkets({ state, log, maxQuoteCalls = 60, fullHour
     await sleep(3200);
   }
   stats.selections = odds.length;
+  // önbellekten artık listelenmeyen piyasaları çıkar
+  const listed = new Set(markets.map((m) => m.id));
+  for (const id of Object.keys(cache)) if (!listed.has(id)) delete cache[id];
   // 6) Canlı / biten maç durumları (skor, İY skoru)
   const trackIds = new Set(evs.filter((e) => e.state === 'live').map((e) => e.id));
   for (const id of state.smTrack || []) trackIds.add(id);

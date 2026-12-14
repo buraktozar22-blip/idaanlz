@@ -61,11 +61,17 @@ export function normTeam(name) {
   return s;
 }
 
+const GENERIC = new Set(['city', 'united', 'town', 'rovers', 'county', 'athletic', 'albion', 'wanderers', 'hotspur', 'borough', 'alexandra', 'orient', 'argyle']);
+const TOK_FIX = { utd: 'united', st: 'saint', ath: 'athletic', atl: 'atletico', int: 'inter', dep: 'deportivo' };
+const EXTRA_STOP = new Set(['fsv', 'tsv', 'fsg', 'ssv', 'vfr', 'spvgg', 'tsg', 'sg', 'sv', 'kv', 'bv', 'if', 'bk', 'ff', 'fk']);
+
 function tokens(name) {
   const s = normTeam(name);
-  const t = s.split(' ').filter((x) => x && !(STOP.has(x) && !WEAK.has(x)) && !/^\d{4}$/.test(x));
+  const t = s.split(' ').map((x) => TOK_FIX[x] || x).filter((x) => x && !(STOP.has(x) && !WEAK.has(x)) && !EXTRA_STOP.has(x) && !/^\d+$/.test(x));
   return t.length ? t : s.split(' ');
 }
+
+const tokEq = (x, y) => x === y || (x.length >= 4 && y.startsWith(x)) || (y.length >= 4 && x.startsWith(y));
 
 /** İki takım adının benzerliği 0..1 */
 export function teamSimilarity(a, b) {
@@ -73,19 +79,18 @@ export function teamSimilarity(a, b) {
   if (!na || !nb) return 0;
   if (na === nb) return 1;
   const ta = tokens(a), tb = tokens(b);
-  const strong = (arr) => arr.filter((x) => !WEAK.has(x));
-  const sa = strong(ta), sb = strong(tb);
-  const A = sa.length ? sa : ta, B = sb.length ? sb : tb;
-  let hit = 0;
-  for (const x of A) {
-    if (B.some((y) => y === x || (x.length >= 4 && y.startsWith(x)) || (y.length >= 4 && x.startsWith(y)) || (x.length >= 3 && y.length >= 3 && (x.startsWith(y) || y.startsWith(x)) && Math.min(x.length, y.length) >= 3 && A.length === 1))) hit++;
+  if (ta.join('') === tb.join('')) return 0.95;
+  const extraA = ta.filter((x) => !tb.some((y) => tokEq(x, y)));
+  const extraB = tb.filter((y) => !ta.some((x) => tokEq(x, y)));
+  const common = ta.length - extraA.length;
+  if (!common) {
+    const ja = ta.join(''), jb = tb.join('');
+    return ja.length >= 5 && jb.length >= 5 && (ja.includes(jb) || jb.includes(ja)) ? 0.85 : 0;
   }
-  const score = hit / Math.max(A.length, B.length);
-  // birleşik yazımlar: "hoffenheim" vs "1899 hoffenheim" zaten tokenlarla yakalanır
-  const ja = A.join(''), jb = B.join('');
-  if (ja === jb) return 0.95;
-  if (ja.length >= 5 && jb.length >= 5 && (ja.includes(jb) || jb.includes(ja))) return Math.max(score, 0.8);
-  return score;
+  // iki tarafta da eşleşmeyen ayırt edici bilgi varsa farklı takımdır (Sheffield Weds / Sheffield United, Real / Atletico Madrid)
+  if (extraA.length && extraB.length) return 0.4;
+  const onlyGenericExtra = [...extraA, ...extraB].every((x) => GENERIC.has(x) || WEAK.has(x));
+  return onlyGenericExtra ? 0.95 : 0.9;
 }
 
 /** İki maçın aynı maç olma puanı. kickoff farkı dakika cinsinden. */
