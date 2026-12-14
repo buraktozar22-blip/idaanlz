@@ -81,8 +81,10 @@ export function teamSimilarity(a, b) {
   if (na === nb) return 1;
   const ta = tokens(a), tb = tokens(b);
   if (ta.join('') === tb.join('')) return 0.95;
-  const extraA = ta.filter((x) => !tb.some((y) => tokEq(x, y)));
-  const extraB = tb.filter((y) => !ta.some((x) => tokEq(x, y)));
+  // tek harfli kısaltma (Nesine: "B. Leverkusen", "Ç. Rizespor") aynı harfle başlayan kelimeyle eşleşir
+  const eq = (x, y) => tokEq(x, y) || (x.length === 1 && y.length > 1 && y[0] === x) || (y.length === 1 && x.length > 1 && x[0] === y);
+  const extraA = ta.filter((x) => !tb.some((y) => eq(x, y)));
+  const extraB = tb.filter((y) => !ta.some((x) => eq(x, y)));
   const common = ta.length - extraA.length;
   if (!common) {
     const ja = ta.join(''), jb = tb.join('');

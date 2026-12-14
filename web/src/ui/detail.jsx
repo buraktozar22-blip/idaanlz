@@ -1,3 +1,4 @@
+import { nesineRows } from './nesine.jsx';
 import { useMemo, useState } from 'preact/hooks';
 import { loadMatch, loadRec, loadCoverage, loadHistMany, HIST_ALL, userSystems } from '../data.js';
 import { MARKETS, GROUPS, marketName, selName, marketGroup } from '../../../shared/markets.js';
@@ -114,15 +115,20 @@ function MovementFor({ cells, mk, l, sel, colNames, series }) {
   );
 }
 
-function Compare({ S, colNames }) {
-  const blocks = [['1x2', '', ['1', 'X', '2']], ['ou', '2.5', ['O', 'U']], ['btts', '', ['Y', 'N']]];
+function Compare({ S, colNames, f }) {
+  const blocks = [['1x2', '', ['1', 'X', '2']], ['ht1x2', '', ['1', 'X', '2']], ['ou', '2.5', ['O', 'U']], ['btts', '', ['Y', 'N']], ['dc', '', ['1X', '12', 'X2']]];
+  const nes = nesineRows(f);
   return (
     <div>
-      <Note kind="warn"><b>Nesine:</b> otomatik erişim yok — Nesine’nin robots.txt dosyası bülten API’sini botlara kapatıyor, iddaa.com üyelik sözleşmesi (md. 3.26) robot/veri madenciliğini yasaklıyor ve kullanım hakkıyla iddaa oranı sunan ücretsiz bir kaynak bulunamadı. Bu yüzden <b>Avrupa–Nesine karşılaştırması yapılamıyor.</b> Aşağıda yalnızca Avrupa kaynakları kendi aralarında karşılaştırılır.</Note>
+      {nes?.x ? <Note kind="ok"><b>Nesine:</b> senin tarayıcından aktardığın bülten (Nesine maçı: {nes.x.h} – {nes.x.a}). Son aktarım {trDateTime(new Date(nes.x.seen * 60000).toISOString())}. Oranlar aktarma anına aittir.</Note>
+        : nes?.uncertain ? <Note kind="warn"><b>Nesine:</b> aktarılan bültende benzer bir maç var ({nes.uncertain.h} – {nes.uncertain.a}) ama eşleşmeden emin olunamadığı için gösterilmiyor.</Note>
+        : <Note kind="warn"><b>Nesine:</b> bu maç için aktarılmış Nesine oranı yok — karşılaştırma yapılamıyor. Nesine oranını görmek için <a href="#/nesine">Nesine aktar</a> sayfasındaki adımları izle (veriyi senin tarayıcın alır, sunucumuz Nesine’ye bağlanmaz).</Note>}
       {blocks.map(([mk, l, sels]) => {
         const lines = S[mk]?.[l];
-        if (!lines) return <p class="muted">{marketName(mk)}{l ? ` ${l}` : ''}: veri yok.</p>;
-        const cols = [...new Set(sels.flatMap((s) => Object.keys(lines[s] || {})))];
+        const nk = (s) => nes?.o?.[`${mk}|${l}|${s}`];
+        const nRow = sels.map((s) => nk(s)?.last[1] ?? null);
+        if (!lines && !nRow.some(Boolean)) return mk === 'ht1x2' || mk === 'dc' ? null : <p class="muted">{marketName(mk)}{l ? ` ${l}` : ''}: veri yok.</p>;
+        const cols = lines ? [...new Set(sels.flatMap((s) => Object.keys(lines[s] || {})))] : [];
         const rows = cols.map((c) => {
           const os = sels.map((s) => lines[s]?.[c]?.lastPre?.[1] ?? null);
           return { c, os, m: margin(os), t: Math.max(...sels.map((s) => lines[s]?.[c]?.lastPre?.[3] || lines[s]?.[c]?.lastPre?.[0] || 0)) };
@@ -136,7 +142,9 @@ function Compare({ S, colNames }) {
               <thead><tr><th>Kaynak</th>{sels.map((s) => <th>{selName(mk, s, l === '' ? null : +l)}</th>)}<th>Marj</th><th>Zaman</th></tr></thead>
               <tbody>
                 {rows.map((r) => <tr><td>{colNames.get(r.c)}</td>{r.os.map((o, i) => <td>{fmtO(o)}{ref && o && !/^(sm|mb)\|/.test(r.c) ? <small class={o > ref[i] ? 'up' : 'dn'}> {o > ref[i] ? '+' : ''}{(o - ref[i]).toFixed(2).replace('.', ',')}</small> : null}</td>)}<td>{r.m == null ? 'hesaplanamaz' : fmtP(r.m)}</td><td><small>{r.t ? trDateTime(new Date(r.t * 60000).toISOString()) : '—'}</small></td></tr>)}
-                <tr class="nes"><td>Nesine</td><td colSpan={sels.length + 2}>veri yok — karşılaştırma yapılamıyor</td></tr>
+                {nRow.some(Boolean)
+                  ? <tr class="nes"><td><b>Nesine</b></td>{nRow.map((o, i) => { const s = nk(sels[i]); const ch = s && s.n > 1 ? s.last[1] - s.first[1] : 0; return <td><b>{fmtO(o)}</b>{ref && o ? <small class={o > ref[i] ? 'up' : 'dn'}> {o > ref[i] ? '+' : ''}{(o - ref[i]).toFixed(2).replace('.', ',')}</small> : null}{ch ? <small class={ch < 0 ? 'dn' : 'up'}><br />ilk {fmtO(s.first[1])}</small> : null}</td>; })}<td>{margin(nRow) == null ? '—' : fmtP(margin(nRow))}</td><td><small>{trDateTime(new Date(Math.max(...sels.map((s) => nk(s)?.last[0] || 0)) * 60000).toISOString())}</small></td></tr>
+                  : <tr class="nes"><td>Nesine</td><td colSpan={sels.length + 2}>veri yok — karşılaştırma yapılamıyor</td></tr>}
               </tbody>
             </table></div>
             {ref ? <p class="muted small">Küçük sayılar: bahis şirketinin oranı ile borsa ortalaması ({ref.map(fmtO).join(' / ')}) arasındaki fark. Borsa oranları komisyon öncesidir; bahisçi oranları marj içerir, bu yüzden genelde daha düşüktür. Fark tek başına “değerli bahis” veya kesin kazanç anlamına gelmez.</p> : <p class="muted small">Borsa tarafında tam set olmadığı için fark hesaplanmadı.</p>}
@@ -273,7 +281,7 @@ export function Detail({ id, idx }) {
       </div>
 
       <Section title="Avrupa – Nesine karşılaştırması">
-        <Compare S={S.S} colNames={S.colNames} />
+        <Compare S={S.S} colNames={S.colNames} f={f} />
       </Section>
 
       <Section title="Oran hareketi">
@@ -303,7 +311,7 @@ export function Detail({ id, idx }) {
           <li>Smarkets ve Matchbook: İngiltere merkezli bahis borsaları; oranlar borsadaki en iyi geri (back) fiyatıdır, komisyon dahil değildir.</li>
           <li>football-data.co.uk: Bet365, Pinnacle, piyasa ortalaması vb.; yalnızca MS, 2,5 alt/üst ve tek çizgi Asya handikapı; dosya genelde Cuma ve Salı güncellenir.</li>
           <li>Bu maçta bulunmayan piyasalar: {missing.map((m) => marketName(m)).join(', ') || 'yok'}.</li>
-          <li>Nesine / iddaa: otomatik erişim yok (bkz. Veri Durumu).</li>
+          <li>Nesine: sunucu otomatik çekmez; senin tarayıcından “Nesine aktar” ile alınır (bkz. Nesine sayfası).</li>
           <li>Flashscore: kullanım şartları otomatik veri toplamayı yasaklıyor; bağlanılmadı.</li>
           <li>Korner ve kart oranı: ücretsiz kaynaklarda bulunamadı (geçmişte yalnızca korner/kart SAYILARI var).</li>
         </ul>

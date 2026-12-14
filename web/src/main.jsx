@@ -6,6 +6,7 @@ import { Research } from './ui/research.jsx';
 import { SystemsList, SystemDetail, Builder } from './ui/systems.jsx';
 import { Coverage, Status } from './ui/coverage.jsx';
 import { Detail } from './ui/detail.jsx';
+import { Nesine, NesineReceive, NesineWait } from './ui/nesine.jsx';
 import { loadIndex, DATA_BASE } from './data.js';
 import { useAsync } from './ui/common.jsx';
 
@@ -30,8 +31,11 @@ function App() {
   else if (route === 'sistem-yeni') page = <Builder />;
   else if (route === 'kapsam') page = <Coverage />;
   else if (route === 'durum') page = <Status />;
+  else if (route === 'nesine') page = <Nesine />;
+  else if (route === 'nesine-bekle') page = <NesineWait />;
+  else if (route === 'nesine-al') page = <NesineReceive raw={h.split('/').slice(2).join('/')} />;
   else page = <Matches />;
-  const active = route === 'm' ? 'maclar' : route === 'sistem' || route === 'sistem-yeni' ? 'sistemler' : route || 'maclar';
+  const active = route === 'm' ? 'maclar' : route === 'sistem' || route === 'sistem-yeni' ? 'sistemler' : route?.startsWith('nesine') ? 'durum' : route || 'maclar';
   return (
     <div class="app">
       <header class="top">

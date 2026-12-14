@@ -58,7 +58,7 @@ function MarketMatrix({ m }) {
   const seen = m.mk || {};
   return (
     <div>
-      <p class="small">Toplayıcının son çalışmalarında gerçekten gözlenen piyasalar (seçim sayısı; parantezde örnek çizgiler). “Yok” = bu kaynakta bu piyasa için oran gelmedi. Nesine ve Flashscore sütunu yoktur çünkü otomatik bağlantı kurulamadı. Son güncelleme: {ago(m.t)}.</p>
+      <p class="small">Toplayıcının son çalışmalarında gerçekten gözlenen piyasalar (seçim sayısı; parantezde örnek çizgiler). “Yok” = bu kaynakta bu piyasa için oran gelmedi. Flashscore sütunu yoktur (şartları izin vermiyor). Nesine oranları sunucuda toplanmaz; senin tarayıcından aktarılır ve maç sayfasında gösterilir. Son güncelleme: {ago(m.t)}.</p>
       {GROUPS.map(([g, name]) => {
         const ks = keys.filter((k) => marketGroup(k) === g);
         return (
@@ -100,6 +100,7 @@ export function Status() {
           <div class="small">Bu turda: {s.counts?.matches} maç ({s.counts?.upcoming} maç öncesi, {s.counts?.live} canlı, {s.counts?.ft} biten), {s.counts?.leagues} lig, {s.counts?.countries} ülke/bölge, {s.counts?.series?.toLocaleString('tr')} oran serisi. Geçmiş arşiv: {s.history?.files} lig dosyası, {s.history?.matches?.toLocaleString('tr')} maç.</div>
         </div>
       )}
+      <a class="btn" href="#/nesine">Nesine aktar (senin tarayıcından)</a>
       <h3>Kaynaklar</h3>
       {SOURCES.map((x) => {
         const live = x.auto ? s?.sources?.[x.id] : null;

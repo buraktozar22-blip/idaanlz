@@ -29,10 +29,10 @@ export const SOURCES = [
     test: 'Başarılı: 184 yaklaşan maç (21 lig) + ek liglerde yaklaşan maçlar; geçmiş CSV dosyaları okundu.',
   },
   {
-    id: 'nesine', name: 'Nesine.com', url: 'https://www.nesine.com/robots.txt', auto: false, state: 'not_permitted',
-    data: 'iddaa programı ve oranları', free: '—', key: '—',
-    terms: 'robots.txt tüm botlar için “Disallow: //bulten.nesine.com*” ve “//api.nesine.com*” içeriyor. Resmî/izinli veri API’si bulunamadı.',
-    test: 'Uç nokta yanıt veriyor ama robots kuralı ve izin olmaması nedeniyle KULLANILMADI. Nesine oranı gösterilmez; başka bir kaynağın oranı “Nesine” diye sunulmaz.',
+    id: 'nesine', name: 'Nesine.com', url: 'https://www.nesine.com/', auto: false, state: 'user_transfer',
+    data: 'iddaa programı ve oranları (MS, İY, 2Y, çifte şans, alt/üst 0,5–4,5, İY alt/üst, takım golleri, KG, İY KG, İY/MS, tek/çift)', free: 'Ücretsiz', key: 'Gerekmiyor',
+    terms: 'Sunucu (GitHub) Nesine’ye bağlanmaz: www.nesine.com/robots.txt “//bulten.nesine.com*” ve “//api.nesine.com*” için botlara izin vermiyor. Bülten, kullanıcı Nesine sayfası açıkken “Nesine aktar” yer imine dokununca KULLANICININ KENDİ TARAYICISINDA okunur (Nesine sayfasının kendisinin de yüklediği cdnbulten.nesine.com bülteni) ve yalnızca o telefonda saklanır.',
+    test: 'Biçim, glorks111/iddaa deposundaki kayıtlı gerçek Nesine bülteni dosyalarıyla test edildi. Canlı aktarım kullanıcının telefonunda yapılır; bu sunucudan Nesine’ye istek atılmadı.',
   },
   {
     id: 'iddaa', name: 'iddaa.com (resmî iddaa sitesi)', url: 'https://www.iddaa.com/bilgi/uyelik-sozlesmesi', auto: false, state: 'not_permitted',
@@ -89,5 +89,6 @@ export const STATE_INFO = {
   no_data: ['Bu özellik için veri mevcut değil', 'warn'],
   not_permitted: ['Kullanım şartları/robots izin vermiyor', 'err'],
   available: ['Erişilebilir, bağlanmadı', 'muted'],
+  user_transfer: ['Senin tarayıcından aktarılıyor', 'ok'],
   never: ['Toplayıcı henüz hiç çalışmadı', 'err'],
 };
