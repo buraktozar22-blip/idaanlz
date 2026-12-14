@@ -33,7 +33,7 @@ function App() {
   else if (route === 'durum') page = <Status />;
   else if (route === 'nesine') page = <Nesine />;
   else if (route === 'nesine-bekle') page = <NesineWait />;
-  else if (route === 'nesine-al') page = <NesineReceive raw={h.split('/').slice(2).join('/')} />;
+  else if (route === 'nesine-al') page = <NesineReceive key={h} raw={h.split('/').slice(2).join('/')} />;
   else page = <Matches />;
   const active = route === 'm' ? 'maclar' : route === 'sistem' || route === 'sistem-yeni' ? 'sistemler' : route?.startsWith('nesine') ? 'durum' : route || 'maclar';
   return (

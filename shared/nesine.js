@@ -24,18 +24,24 @@ export const NES_MST = {
 export const NESINE_FEED = 'https://cdnbulten.nesine.com/api/bulten/getprebultenfull';
 
 /** Yer imi (bookmarklet) kodu. app: uygulamanın tam adresi (ör. https://glorks111.github.io/mkm/) */
-export function bookmarklet(app) {
+export function bookmarklet(app, everyMin = 5) {
   const codes = Object.keys(NES_MST).join(',');
-  const src = `(function(){var A=${JSON.stringify(app)};var w=null;try{w=window.open(A+'#/nesine-bekle','_blank')}catch(e){}
-var K={};[${codes}].forEach(function(c){K[c]=1});
-fetch(${JSON.stringify(NESINE_FEED)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){
+  // İlk dokunuşta uygulama yeni sekmede açılır; Nesine sekmesi açık kaldıkça her ${everyMin} dakikada bir aynı bülten
+  // senin tarayıcında yeniden okunur ve uygulama sekmesine gönderilir. Nesine sekmesi kapanınca durur.
+  const src = `(function(){if(window.__nesAktar){alert('Nesine aktar zaten çalışıyor.');return}var A=${JSON.stringify(app)};var w=null;try{w=window.open(A+'#/nesine-bekle','_blank')}catch(e){}
+var K={};[${codes}].forEach(function(c){K[c]=1});var bar=document.createElement('div');bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:#0f172a;color:#fff;font:13px sans-serif;padding:6px 10px;text-align:center';document.body.appendChild(bar);
+function say(t){bar.textContent='Nesine aktar: '+t}
+function run(){if(w&&w.closed){clearInterval(window.__nesAktar);window.__nesAktar=0;say('uygulama sekmesi kapandı, durdu.');return}
+fetch(${JSON.stringify(NESINE_FEED)},{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){
 var now=Date.now(),out=[];((d.sg&&d.sg.EA)||[]).forEach(function(e){if(e.TYPE!==1||!(e.ESD>now-6e5)||e.ESD>now+8*864e5)return;var ms=[];
 (e.MA||[]).forEach(function(m){if(!K[m.MST]||!m.OCA)return;var s=+(m.SOV||0);if((m.MST==101||m.MST==60)&&[0.5,1.5,2.5,3.5,4.5].indexOf(s)<0)return;
 ms.push(m.MST+':'+s+':'+m.OCA.slice().sort(function(a,b){return a.N-b.N}).map(function(o){return o.O}).join(':'))});
 if(ms.length)out.push([e.C,Math.round(e.ESD/6e4),encodeURIComponent(e.HN),encodeURIComponent(e.AN),e.LC||0,ms.join(',')].join(';'))});
 if(!out.length)throw new Error('bültende futbol maçı bulunamadı');
-var u=A+'#/nesine-al/'+Math.round(now/6e4)+'|'+out.join('|');if(w&&!w.closed)w.location.href=u;else location.href=u})
-.catch(function(x){alert('Nesine aktarma olmadı: '+x.message+'\\nBu yer imine www.nesine.com sayfası açıkken dokunun.');if(w)try{w.close()}catch(e){}})})();`;
+var u=A+'#/nesine-al/'+Math.round(now/6e4)+'|'+out.join('|');var t=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+if(w&&!w.closed){w.location.href=u;say(out.length+' maç aktarıldı ('+t+'). Bu sekme açık kaldıkça ${everyMin} dakikada bir yenilenir.')}else{clearInterval(window.__nesAktar);location.href=u}})
+.catch(function(x){say('hata: '+x.message);if(!window.__nesAktar||window.__nesFirst){alert('Nesine aktarma olmadı: '+x.message+'\\nBu yer imine www.nesine.com sayfası açıkken dokunun.');clearInterval(window.__nesAktar);window.__nesAktar=0}}).then(function(){window.__nesFirst=0})}
+window.__nesFirst=1;window.__nesAktar=setInterval(run,${everyMin}*6e4);say('bülten okunuyor…');run()})();`;
   return 'javascript:' + src.replace(/\n/g, '');
 }
 

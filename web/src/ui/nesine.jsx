@@ -73,6 +73,7 @@ export function Nesine({ just }) {
         <li>Chrome’da <b>www.nesine.com</b> sayfasını aç (iddaa/futbol bülteni).</li>
         <li>Adres çubuğuna dokun, <b>Nesine aktar</b> yaz; listede yer imi (yıldızlı) çıkınca ona dokun.</li>
         <li>Bu uygulama yeni sekmede açılır ve “Aktarım alındı” yazar.</li>
+        <li><b>Otomatik yenileme:</b> İki sekme de açık kaldığı sürece Nesine sekmesi bülteni <b>5 dakikada bir</b> kendiliğinden yeniden okur ve buraya gönderir (Nesine sayfasının altında “Nesine aktar: … maç aktarıldı” yazar). Nesine sekmesini kapatınca durur. Android, uzun süre arka planda kalan sekmeleri duraklatabilir; o zaman Nesine sekmesine dönmen yeterli.</li>
       </ol>
       <p class="small muted">Samsung İnternet ve diğer tarayıcılarda da yer imi URL’sine kod yapıştırarak aynı şekilde çalışır. Nesine sayfa yapısını değiştirirse aktarım hata verebilir; hata mesajını bana ilet.</p>
       <button class="btn" onClick={copy}>{copied === true ? 'Kopyalandı ✓' : 'Kodu kopyala'}</button>
