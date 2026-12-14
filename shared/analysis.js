@@ -1,0 +1,186 @@
+// Benzer maç arama, geçmişe dönük test ve sistemlerin ortak görüşü.
+// Sızıntı kuralı: bir maç için yalnızca o maçtan ÖNCEKİ tarihli maçlar kullanılır; kapanış oranı yalnızca
+// karar anı "son kayıt/kapanış" olarak tanımlanmış sistemlerde kullanılır.
+
+import { HI, histCtx, runRule, decisionTime, evalExpr } from './systems.js';
+import { fairProbs } from './odds.js';
+import { settle, profit, selKey } from './markets.js';
+import { teamSimilarity } from './teams.js';
+
+/** Geçmiş havuzu: { rows: [[...], ...], lg: [lig kodu, ...] } */
+export function makePool(files) {
+  const rows = [], lg = [];
+  for (const f of files) for (const r of f.rows) { rows.push(r); lg.push(f.code); }
+  const order = rows.map((_, i) => i).sort((a, b) => (rows[a][HI.d] < rows[b][HI.d] ? -1 : rows[a][HI.d] > rows[b][HI.d] ? 1 : 0));
+  return { rows: order.map((i) => rows[i]), lg: order.map((i) => lg[i]), cache: new Map() };
+}
+
+const PRE = { avg: ['a', 'ac'], b365: ['b', 'bc'], pin: ['p', 'pc'], exch: ['e', 'ec'] };
+
+function rowVec(r, src, when, mode) {
+  const p = PRE[src][when === 'close' ? 1 : 0];
+  const o = [r[HI[`${p}1`]], r[HI[`${p}x`]], r[HI[`${p}2`]]];
+  if (o.some((x) => !(x > 1))) return null;
+  return mode === 'prob' ? fairProbs(o) : o;
+}
+
+function sortedIndex(pool, src, when, mode) {
+  const key = `${src}|${when}|${mode}`;
+  if (pool.cache.has(key)) return pool.cache.get(key);
+  const items = [];
+  pool.rows.forEach((r, i) => { const v = rowVec(r, src, when, mode); if (v) items.push([v[0], v[1], v[2], i]); });
+  items.sort((a, b) => a[0] - b[0]);
+  const idx = { items, v0: Float64Array.from(items.map((x) => x[0])) };
+  pool.cache.set(key, idx);
+  return idx;
+}
+
+function lowerBound(arr, x) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < x) lo = m + 1; else hi = m; } return lo; }
+
+/** Hedef vektöre benzer geçmiş maçların indeksleri. opt: { before: 'YYYY-MM-DD', league, homeTeam } */
+export function findSimilar(pool, vec, spec, opt = {}) {
+  const idx = sortedIndex(pool, spec.histSrc, spec.histWhen, spec.mode);
+  const tol = spec.tol;
+  const out = [];
+  for (let i = lowerBound(idx.v0, vec[0] - tol - 1e-9); i < idx.items.length && idx.items[i][0] <= vec[0] + tol + 1e-9; i++) {
+    const it = idx.items[i];
+    if (Math.abs(it[1] - vec[1]) > tol + 1e-9 || Math.abs(it[2] - vec[2]) > tol + 1e-9) continue;
+    const r = pool.rows[it[3]];
+    if (opt.before && r[HI.d] >= opt.before) continue;
+    if (opt.league && pool.lg[it[3]] !== opt.league) continue;
+    if (opt.homeTeam && teamSimilarity(r[HI.h], opt.homeTeam) < 0.85) continue;
+    out.push(it[3]);
+  }
+  return out;
+}
+
+/** Sonuç dağılımı */
+export function distribution(pool, ids) {
+  const d = { n: ids.length, r: { 1: 0, X: 0, 2: 0 }, ou: { O: 0, U: 0 }, kg: { Y: 0, N: 0 }, nHt: 0, htft: {}, scores: {}, leagues: {}, from: null, to: null, nCorner: 0, cornersAvg: null };
+  let cs = 0;
+  for (const i of ids) {
+    const r = pool.rows[i];
+    const fh = r[HI.fh], fa = r[HI.fa];
+    d.r[fh > fa ? '1' : fh === fa ? 'X' : '2']++;
+    d.ou[fh + fa > 2.5 ? 'O' : 'U']++;
+    d.kg[fh > 0 && fa > 0 ? 'Y' : 'N']++;
+    const sc = `${fh}-${fa}`; d.scores[sc] = (d.scores[sc] || 0) + 1;
+    if (r[HI.hh] != null) {
+      d.nHt++;
+      const k = `${r[HI.hh] > r[HI.ha] ? '1' : r[HI.hh] === r[HI.ha] ? 'X' : '2'}/${fh > fa ? '1' : fh === fa ? 'X' : '2'}`;
+      d.htft[k] = (d.htft[k] || 0) + 1;
+    }
+    if (r[HI.hc] != null) { d.nCorner++; cs += r[HI.hc] + r[HI.ac]; }
+    d.leagues[pool.lg[i]] = (d.leagues[pool.lg[i]] || 0) + 1;
+    if (!d.from || r[HI.d] < d.from) d.from = r[HI.d];
+    if (!d.to || r[HI.d] > d.to) d.to = r[HI.d];
+  }
+  if (d.nCorner) d.cornersAvg = cs / d.nCorner;
+  d.topScores = Object.entries(d.scores).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return d;
+}
+
+/** Benzerlik sistemi: hedef bağlamı (canlı veya geçmiş) için işaret üretir */
+export function runSimilar(sys, ctx, pool, opt = {}) {
+  const sp = sys.spec;
+  const src = ctx.kind === 'hist' ? sp.histSrc : sp.curSrc;
+  const when = ctx.kind === 'hist' ? sp.histWhen : sp.curWhen || 'close';
+  const o = ['1', 'X', '2'].map((s) => ctx.odd(src, '1x2', null, s, when));
+  if (o.some((x) => !(x > 1))) return { status: 'na', reason: `${src === 'avg' ? 'Piyasa ortalaması' : 'Borsa'} MS oranı yok` };
+  const vec = sp.mode === 'prob' ? fairProbs(o) : o;
+  let homeTeam = null;
+  if (sp.sameTeam) homeTeam = ctx.home;
+  const ids = findSimilar(pool, vec, sp, { before: opt.before || ctx.date, league: sp.sameTeam ? opt.league : null, homeTeam });
+  const dist = distribution(pool, ids);
+  if (sp.sameTeam && !ids.length) return { status: 'na', reason: 'Takımın geçmiş verisi bulunamadı veya adı eşleşmedi', dist, n: 0 };
+  if (ids.length < sp.minN) return { status: 'none', reason: `Benzer maç sayısı yetersiz (${ids.length} < ${sp.minN})`, dist, n: ids.length };
+  const imp = sp.mode === 'prob' ? vec : o.map((x) => 1 / x);
+  const sels = ['1', 'X', '2'];
+  const edges = sels.map((s, i) => dist.r[s] / ids.length - imp[i]);
+  let bi = 0; edges.forEach((e, i) => { if (e > edges[bi]) bi = i; });
+  const share = dist.r[sels[bi]] / ids.length;
+  if (edges[bi] < sp.minEdge || (sp.minShare && share < sp.minShare)) return { status: 'none', reason: 'Geçmiş dağılım oranların ima ettiğinden belirgin farklı değil', dist, n: ids.length, edges };
+  return { status: 'sig', pick: { mk: '1x2', sel: sels[bi], line: null }, dist, n: ids.length, edges, when };
+}
+
+/** Herhangi bir sistemi bir bağlamda çalıştırır */
+export function runSystem(sys, ctx, pool, opt) {
+  if (sys.kind === 'blocked') return { status: 'na', reason: sys.blocked };
+  if (sys.kind === 'similar') return pool ? runSimilar(sys, ctx, pool, opt) : { status: 'na', reason: 'Geçmiş veri yüklenmedi' };
+  return runRule(sys, ctx);
+}
+
+// --------------- Geçmişe dönük test ---------------
+export const MULTI_TEST_NOTE = 'Çok sayıda sistem ve eşik denendiğinde bazıları yalnızca şans eseri iyi görünür. Geliştirme döneminde iyi olan bir kuralın ayrılmış test döneminde de tutarlı olup olmadığına bakın; küçük örneklemlerdeki yüzdeler güvenilir değildir.';
+
+function summarize(list) {
+  const s = { n: list.length, w: 0, l: 0, v: 0, hw: 0, withOdds: 0, stake: 0, pl: 0, oddsSum: 0 };
+  for (const x of list) {
+    if (x.out == null) { s.v++; continue; }
+    if (x.out.v === 1) s.v++; else if (x.out.w === 1) s.w++; else if (x.out.w > 0 || x.out.v > 0) s.hw++; else s.l++;
+    if (x.o) { s.withOdds++; s.stake++; s.pl += profit(x.o, x.out); s.oddsSum += x.o; }
+  }
+  const settled = s.w + s.l + s.hw;
+  s.hit = settled ? (s.w + s.hw * 0.5) / settled : null;
+  s.roi = s.stake && s.withOdds === settled ? s.pl / s.stake : null; // tüm işaretlerde gerçek oran yoksa getiri hesaplanmaz
+  s.avgOdds = s.withOdds ? s.oddsSum / s.withOdds : null;
+  s.impliedHit = s.avgOdds ? 1 / s.avgOdds : null;
+  return s;
+}
+
+/**
+ * opt: { from, to, leagues:Set|null, maxTargets, split: 0.7 }
+ * Dönen: { signals:[...], dev, test, all, splitDate, na, scanned }
+ */
+export function backtest(sys, pool, opt = {}) {
+  const leagues = opt.leagues && opt.leagues.size ? opt.leagues : null;
+  let idxs = [];
+  for (let i = 0; i < pool.rows.length; i++) {
+    const r = pool.rows[i];
+    if (opt.from && r[HI.d] < opt.from) continue;
+    if (opt.to && r[HI.d] > opt.to) continue;
+    if (leagues && !leagues.has(pool.lg[i])) continue;
+    idxs.push(i);
+  }
+  if (sys.kind === 'similar' && opt.maxTargets && idxs.length > opt.maxTargets) idxs = idxs.slice(-opt.maxTargets);
+  const signals = []; let na = 0;
+  const when = sys.kind === 'rule' ? decisionTime(sys) : sys.spec?.histWhen;
+  for (const i of idxs) {
+    const r = pool.rows[i];
+    const ctx = histCtx(r, pool.lg[i]);
+    const res = sys.kind === 'similar' ? runSimilar(sys, ctx, pool, { before: r[HI.d], league: pool.lg[i] }) : runRule(sys, ctx);
+    if (res.status === 'na') { na++; continue; }
+    if (res.status !== 'sig') continue;
+    const p = res.pick;
+    const oSrc = sys.kind === 'similar' ? sys.spec.histSrc : sys.pickSrc || sys.src || 'avg';
+    const o = ctx.odd(oSrc, p.mk, p.line, p.sel, when);
+    signals.push({ d: r[HI.d], lg: pool.lg[i], h: r[HI.h], a: r[HI.a], pick: p, o, out: settle(p.mk, p.sel, p.line, ctx.result), sc: `${r[HI.fh]}-${r[HI.fa]}` });
+  }
+  const splitAt = Math.floor(idxs.length * (opt.split ?? 0.7));
+  const splitDate = idxs.length ? pool.rows[idxs[Math.min(splitAt, idxs.length - 1)]][HI.d] : null;
+  const dev = signals.filter((s) => s.d < splitDate), test = signals.filter((s) => s.d >= splitDate);
+  return { signals, all: summarize(signals), dev: summarize(dev), test: summarize(test), splitDate, na, scanned: idxs.length, when, from: idxs.length ? pool.rows[idxs[0]][HI.d] : null, to: idxs.length ? pool.rows[idxs[idxs.length - 1]][HI.d] : null };
+}
+
+// --------------- Ortak görüş ---------------
+/** results: [{ sys, res }] -> gruplanmış görünüm */
+export function consensus(results) {
+  const groups = {};
+  const na = [], none = [];
+  for (const { sys, res } of results) {
+    if (res.status === 'sig') {
+      const k = selKey(res.pick.mk, res.pick.sel, res.pick.line);
+      (groups[k] ||= { pick: res.pick, systems: [] }).systems.push(sys);
+    } else if (res.status === 'na') na.push({ sys, reason: res.reason });
+    else none.push({ sys, reason: res.reason });
+  }
+  const list = Object.values(groups).sort((a, b) => b.systems.length - a.systems.length);
+  for (const g of list) {
+    const fam = {};
+    for (const s of g.systems) { const f = s.family || (s.kind === 'similar' ? 'benzerlik-ms' : 'diger'); (fam[f] ||= []).push(s.name); }
+    g.correlated = Object.values(fam).filter((x) => x.length > 1);
+  }
+  return { groups: list, na, none, ran: results.length - na.length };
+}
+
+export { evalExpr };
