@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { loadIndex, loadRec, favs } from '../data.js';
 import { trDate, trTime } from '../../../shared/util.js';
+import { BestOdds } from './value.jsx';
 import { useAsync, Loading, ErrorBox, Note, Badge, fmtO, ago, STATE_TR, CAT_TR, FLAG_TR } from './common.jsx';
 
 const today = () => trDate(new Date().toISOString());
@@ -106,6 +107,7 @@ export function Matches() {
         Son veri: <b>{ago(idx.data.t)}</b> ({new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', timeZone: 'Europe/Istanbul' }).format(new Date(idx.data.t))}). Oranlar yaklaşık 30 dakikada bir toplanır; anlık değildir. <a href="#/nesine">Nesine oranlarını aktar →</a>
         {stale && <div><b>Uyarı:</b> veri 3 saatten eski. Toplayıcı gecikmiş olabilir — <a href="#/durum">Veri Durumu</a>.</div>}
       </div>
+      <BestOdds matches={all} />
       <div class="chips">
         {days.map((d) => <button class={day === d ? 'on' : ''} onClick={() => setDay(d)}>{d === today() ? 'Bugün' : d === shift(today(), 1) ? 'Yarın' : d === shift(today(), -1) ? 'Dün' : DAY_TR(d)} <small>{dayCount(d)}</small></button>)}
         <button class={day === 'all' ? 'on' : ''} onClick={() => setDay('all')}>Tümü <small>{all.length}</small></button>
