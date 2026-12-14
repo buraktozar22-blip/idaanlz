@@ -7,6 +7,7 @@ const WEAK = new Set(['real', 'atletico', 'olympique', 'stade', 'racing', 'sport
 
 // Kaynaklar arası bilinen yazım farkları (normalize edilmiş biçimde)
 const ALIAS = {
+  'fc masr': 'zed', 'fc zed': 'zed', 'zed fc': 'zed',
   'man city': 'manchester city', 'man utd': 'manchester united', 'man united': 'manchester united',
   'spurs': 'tottenham', 'tottenham hotspur': 'tottenham', 'wolves': 'wolverhampton', 'wolverhampton wanderers': 'wolverhampton',
   'nottm forest': 'nottingham forest', "nott'm forest": 'nottingham forest', 'sheff utd': 'sheffield united', 'sheffield utd': 'sheffield united',
