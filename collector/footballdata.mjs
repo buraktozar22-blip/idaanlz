@@ -20,9 +20,9 @@ export const EXTRA = {
   ARG: ['Arjantin', 'Liga Profesional'], AUT: ['Avusturya', 'Bundesliga'], BRA: ['Brezilya', 'Serie A'], CHN: ['Çin', 'Super League'],
   DNK: ['Danimarka', 'Superliga'], FIN: ['Finlandiya', 'Veikkausliiga'], IRL: ['İrlanda', 'Premier Division'], JPN: ['Japonya', 'J1 League'],
   MEX: ['Meksika', 'Liga MX'], NOR: ['Norveç', 'Eliteserien'], POL: ['Polonya', 'Ekstraklasa'], ROU: ['Romanya', 'Liga I'],
-  RUS: ['Rusya', 'Premier League'], SWE: ['İsveç', 'Allsvenskan'], SUI: ['İsviçre', 'Super League'], USA: ['ABD', 'MLS'],
+  RUS: ['Rusya', 'Premier League'], SWE: ['İsveç', 'Allsvenskan'], SWZ: ['İsviçre', 'Super League'], USA: ['ABD', 'MLS'],
 };
-const EXTRA_BY_COUNTRY = { Argentina: 'ARG', Austria: 'AUT', Brazil: 'BRA', China: 'CHN', Denmark: 'DNK', Finland: 'FIN', Ireland: 'IRL', Japan: 'JPN', Mexico: 'MEX', Norway: 'NOR', Poland: 'POL', Romania: 'ROU', Russia: 'RUS', Sweden: 'SWE', Switzerland: 'SUI', USA: 'USA' };
+const EXTRA_BY_COUNTRY = { Argentina: 'ARG', Austria: 'AUT', Brazil: 'BRA', China: 'CHN', Denmark: 'DNK', Finland: 'FIN', Ireland: 'IRL', Japan: 'JPN', Mexico: 'MEX', Norway: 'NOR', Poland: 'POL', Romania: 'ROU', Russia: 'RUS', Sweden: 'SWE', Switzerland: 'SWZ', USA: 'USA' };
 
 const ukToUtc = (d, t) => zonedToUtc(d, t || '15:00', 'Europe/London');
 

@@ -17,7 +17,7 @@ export const COUNTRY_TR = {
   'south-africa': 'Güney Afrika', nigeria: 'Nijerya', 'new-zealand': 'Yeni Zelanda', luxembourg: 'Lüksemburg', malta: 'Malta', lithuania: 'Litvanya',
   latvia: 'Letonya', estonia: 'Estonya', belarus: 'Belarus', moldova: 'Moldova', albania: 'Arnavutluk', 'north-macedonia': 'Kuzey Makedonya',
   montenegro: 'Karadağ', kosovo: 'Kosova', 'faroe-islands': 'Faroe Adaları', 'hong-kong': 'Hong Kong', singapore: 'Singapur',
-  uefa: 'Avrupa (UEFA)', fifa: 'Dünya (FIFA)', international: 'Uluslararası', club: 'Kulüp hazırlık', conmebol: 'Güney Amerika (CONMEBOL)',
+  uefa: 'Avrupa (UEFA)', us: 'ABD', asean: 'Güneydoğu Asya (ASEAN)', fifa: 'Dünya (FIFA)', international: 'Uluslararası', club: 'Kulüp hazırlık', conmebol: 'Güney Amerika (CONMEBOL)',
   concacaf: 'Kuzey/Orta Amerika (CONCACAF)', afc: 'Asya (AFC)', caf: 'Afrika (CAF)', world: 'Dünya', europe: 'Avrupa',
 };
 const MULTI = Object.keys(COUNTRY_TR).filter((k) => k.includes('-')).sort((a, b) => b.length - a.length);
@@ -51,11 +51,11 @@ export const FD_SLUG = {
   T1: 'turkey-super-lig', G1: 'greece-super-league',
   ARG: 'argentina-liga-profesional', AUT: 'austria-bundesliga', BRA: 'brazil-serie-a', CHN: 'china-super-league', DNK: 'denmark-superliga',
   FIN: 'finland-veikkausliiga', IRL: 'ireland-premier-division', JPN: 'japan-j-league', MEX: 'mexico-liga-mx', NOR: 'norway-premier-league',
-  POL: 'poland-ekstraklasa', ROU: 'romania-liga-1', RUS: 'russia-premier-league', SWE: 'sweden-allsvenskan', SUI: 'switzerland-super-league', USA: 'usa-mls',
+  POL: 'poland-ekstraklasa', ROU: 'romania-liga-1', RUS: 'russia-premier-league', SWE: 'sweden-allsvenskan', SWZ: 'switzerland-super-league', USA: 'usa-mls',
 };
 // Matchbook'un farklı yazdığı bazı ligler -> Smarkets slug'ı
 const MB_FIX = {
   'england-league-1': 'england-league-1', 'netherlands-eredivisie': 'netherlands-eredivisie', 'turkey-super-lig': 'turkey-super-lig',
-  'cyprus-1division': 'cyprus-1-division', 'germany-3liga': 'germany-3-liga', 'spain-la-liga-2': 'spain-la-liga-2',
+  'cyprus-1division': 'cyprus-1-division', 'us-major-league-soccer': 'usa-mls', 'germany-3liga': 'germany-3-liga', 'spain-la-liga-2': 'spain-la-liga-2',
 };
 export const normSlug = (s) => MB_FIX[s] || s;

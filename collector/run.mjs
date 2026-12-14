@@ -8,11 +8,11 @@ import { collectFixtures, fetchMainSeason, fetchExtra, MAIN_DIVS, EXTRA, HIST_FI
 import { explain, sleep } from './http.mjs';
 import { splitSlug, mbSlug, FD_SLUG, normSlug } from './leagues.mjs';
 import { matchScore } from '../shared/teams.js';
-import { seriesKey, parseKey, fairProbs, isoToMin } from '../shared/odds.js';
+import { seriesKey, parseKey, fairProbs, isoToMin, minToIso } from '../shared/odds.js';
 import { settle } from '../shared/markets.js';
 import { BUILTIN, liveCtx, HI } from '../shared/systems.js';
 import { makePool, runSystem, consensus } from '../shared/analysis.js';
-import { hashStr } from '../shared/util.js';
+import { hashStr, trDateTime } from '../shared/util.js';
 
 const DIR = process.argv[2] || 'data-out';
 const ARGS = new Set(process.argv.slice(3));
@@ -134,10 +134,20 @@ function loadHistory() {
 }
 
 // ------------------------------------------------------------------ Birleştirme
-function leagueOf(ev) {
+function leagueOf0(ev) {
   if (ev.src === 'sm') return { slug: normSlug(ev.compSlug), ...splitSlug(ev.compSlug) };
   if (ev.src === 'mb') { const s = normSlug(mbSlug(ev.compName, ev.countryName)); return { slug: s, ...splitSlug(s), league: ev.compName.replace(new RegExp(`^${ev.countryName}\\s*`), '') || ev.compName }; }
   return { slug: FD_SLUG[ev.div] || `fd-${ev.div}`, countryKey: '', country: ev.country, league: ev.league };
+}
+// Aynı lig her kaynakta tek adla görünsün: football-data Türkçe adı > ilk görülen ad (kalıcı)
+const FD_NAMES = Object.fromEntries(Object.entries({ ...MAIN_DIVS, ...EXTRA }).filter(([c]) => FD_SLUG[c]).map(([c, v]) => [FD_SLUG[c], { country: v[0], league: v[1] }]));
+function leagueOf(ev) {
+  const lg = leagueOf0(ev);
+  lg.slug = normSlug(lg.slug);
+  const names = (state.lgNames ||= {});
+  const fix = (x) => String(x || '').replace(/\bWomen S\b/g, "Women's").replace(/\b(\d)\.(\S)/g, '$1. $2');
+  names[lg.slug] ||= FD_NAMES[lg.slug] || { country: lg.country, league: fix(lg.league) };
+  return { ...lg, ...names[lg.slug] };
 }
 
 function mergeEvents() {
@@ -251,6 +261,15 @@ function scoresFromHistory(files) {
   }
 }
 
+function markNoResult() {
+  // Başlama saatinden epey sonra hâlâ skor yoksa "yaklaşan" diye gösterme: "sonuç henüz yok"
+  for (const r of Object.values(state.reg)) {
+    if (r.sc) continue;
+    const k = Date.parse(r.k);
+    if ((r.st === 'upcoming' && k < NOW - 150 * 60000) || (r.st === 'live' && k < NOW - 240 * 60000)) r.st = 'nores';
+  }
+}
+
 // ------------------------------------------------------------------ Index ve işaretler
 const Q_MK = new Set(['1x2', 'ht1x2', 'dc', 'btts', 'htft', 'dnb', 'ou', 'ah']);
 const BK2SRC = { 'Piyasa ortalaması': 'avg', Bet365: 'b365', Pinnacle: 'pin' };
@@ -295,12 +314,12 @@ function crossMarket(q) {
   const ms = ['1', 'X', '2'].map((s) => g(`1x2||${s}`));
   const fp = fairProbs(ms);
   const dc = { '1X': g('dc||1X'), X2: g('dc||X2'), '12': g('dc||12') };
-  if (fp && dc['1X']) { const exp = fp[0] + fp[1], got = 1 / dc['1X']; if (Math.abs(got - exp) >= 0.06) out.push(`Çifte şans 1-X ima olasılığı (%${(got * 100).toFixed(0)}) ile MS 1+X (%${(exp * 100).toFixed(0)}) uyuşmuyor`); }
-  if (fp && dc.X2) { const exp = fp[1] + fp[2], got = 1 / dc.X2; if (Math.abs(got - exp) >= 0.06) out.push(`Çifte şans X-2 ima olasılığı (%${(got * 100).toFixed(0)}) ile MS X+2 (%${(exp * 100).toFixed(0)}) uyuşmuyor`); }
+  if (fp && dc['1X']) { const exp = fp[0] + fp[1], got = 1 / dc['1X']; if (exp - got >= 0.05) out.push(`Çifte şans 1-X oranı (ima %${(got * 100).toFixed(0)}) MS 1+X'ten (%${(exp * 100).toFixed(0)}) belirgin şekilde yüksek`); }
+  if (fp && dc.X2) { const exp = fp[1] + fp[2], got = 1 / dc.X2; if (exp - got >= 0.05) out.push(`Çifte şans X-2 oranı (ima %${(got * 100).toFixed(0)}) MS X+2'den (%${(exp * 100).toFixed(0)}) belirgin şekilde yüksek`); }
   const kg = fairProbs([g('btts||Y'), g('btts||N')]), o15 = fairProbs([g('ou|1.5|O'), g('ou|1.5|U')]);
   if (kg && o15 && kg[0] > o15[0] + 0.03) out.push(`KG Var olasılığı (%${(kg[0] * 100).toFixed(0)}) 1,5 Üst olasılığından (%${(o15[0] * 100).toFixed(0)}) yüksek — mantıksal olarak mümkün değil (veri gecikmesi/likidite olabilir)`);
   const ht = ['1/1', 'X/1', '2/1'].map((s) => g(`htft||${s}`));
-  if (fp && ht.every(Boolean)) { const s = ht.reduce((a, o) => a + 1 / o, 0); if (Math.abs(s - fp[0]) >= 0.08) out.push(`İY/MS x/1 toplamı (%${(s * 100).toFixed(0)}) ile MS 1 (%${(fp[0] * 100).toFixed(0)}) arasında belirgin fark`); }
+  if (fp && ht.every(Boolean)) { const s = ht.reduce((a, o) => a + 1 / o, 0); if (fp[0] - s >= 0.06) out.push(`İY/MS x/1 toplamı (%${(s * 100).toFixed(0)}) ile MS 1 (%${(fp[0] * 100).toFixed(0)}) arasında belirgin fark`); }
   return out;
 }
 
@@ -324,6 +343,12 @@ async function main() {
   recordOdds();
   applyScores();
   scoresFromHistory(files);
+  markNoResult();
+  for (const r of Object.values(state.reg)) {
+    if (!r.lg?.startsWith('fd-')) r.lg = normSlug(r.lg);
+    const n = (state.lgNames ||= {})[r.lg] ||= FD_NAMES[r.lg] || (r.lg?.startsWith('fd-') ? { country: r.co, league: r.lgName } : { ...splitSlug(r.lg), league: r.lgName });
+    r.co = n.country; r.lgName = n.league;
+  }
 
   // Sistem havuzu
   const pool = files.length ? makePool(files) : null;
@@ -376,7 +401,12 @@ async function main() {
     for (const s of ['1', 'X', '2']) { const n = [...provDrops].filter((x) => x.startsWith(`${s}:`)).length; if (n >= 2) entry.flags.push(['multi', `MS ${s} oranı ${n} sağlayıcıda %5+ düştü`]); }
     const sd = srcDiff(q);
     entry.srcDiff = sd;
-    if (sd && Math.abs(sd.d) >= 0.04) entry.flags.push(['srcdiff', `Borsa ile piyasa ortalaması MS ${sd.sel} için ${(sd.d * 100).toFixed(1)} puan farklı`]);
+    if (sd && Math.abs(sd.d) >= 0.04) {
+      // football-data dosyasındaki oranın gerçek zamanı bilinmez; yalnızca ilk/son çekim zamanımız bilinir
+      const fdT = Object.entries(f.odds).filter(([k]) => k.startsWith('fd|Piyasa ortalaması|1x2')).map(([, v]) => v[v.length - 1][0])[0];
+      const when = fdT ? `football-data ortalaması en son ${trDateTime(minToIso(fdT))} tarihinde dosyadan okundu, dosyadaki oranın gerçek zamanı bilinmiyor` : 'football-data oran zamanı bilinmiyor';
+      entry.flags.push(['srcdiff', `Borsa (şimdi) ile piyasa ortalaması MS ${sd.sel} için ${(sd.d * 100).toFixed(1).replace('.', ',')} puan farklı. ${when}; fark zaman farkından kaynaklanabilir`]);
+    }
     const xm = crossMarket(q);
     if (xm.length) entry.flags.push(['xmkt', xm[0]]);
     if (entry.simN >= 30) entry.flags.push(['hist', `${entry.simN} benzer olasılıklı geçmiş maç`]);

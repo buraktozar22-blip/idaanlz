@@ -83,7 +83,7 @@ export function Matches() {
   const list = useMemo(() => {
     let L = isArchive ? (rec.data || []).map((r) => ({ ...r, srcs: Object.keys(r.o || {}).map((k) => k.split('|')[0]).filter((v, i, a) => a.indexOf(v) === i), nMk: new Set(Object.keys(r.o || {}).map((k) => k.split('|')[2])).size, q: {}, flags: [], sys: [] })) : idx.data?.matches || [];
     if (day !== 'all') L = L.filter((m) => trDate(m.k) === day);
-    if (st !== 'all') L = L.filter((m) => (st === 'ft' ? m.st === 'ft' : m.st === st));
+    if (st !== 'all') L = L.filter((m) => (st === 'ft' ? (m.st === 'ft' || m.st === 'nores') : m.st === st));
     if (country) L = L.filter((m) => m.co === country);
     if (cat !== 'all') L = L.filter((m) => (cat === 'M' ? m.cat === 'M' : m.cat === cat));
     if (onlyFav) L = L.filter((m) => fv.has(m.id));

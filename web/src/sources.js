@@ -53,7 +53,7 @@ export const SOURCES = [
   {
     id: 'flashscore', name: 'Flashscore', url: 'https://www.flashscore.com/', auto: false, state: 'not_permitted',
     data: 'Avrupa oranları ve hareketleri', free: '—', key: '—',
-    terms: 'Kullanım şartları (Livesport s.r.o.) içeriğin otomatik toplanmasını ve veritabanı çıkarımını izinsiz yasaklıyor; herkese açık API yok.',
+    terms: 'Kullanım şartları (Livesport s.r.o., flashscore.com/terms-of-use, 14.12.2026 okundu): md. 2.10 izinsiz otomatik istek ve “scraping”i, md. 2.9 veritabanı içeriğinin çıkarılmasını yasaklıyor; md. 2.2 ticari kullanımı yasaklıyor. Herkese açık API yok.',
     test: 'Bağlanılmadı. Uygulamadaki Avrupa oranları Smarkets/Matchbook/football-data’dan gelir ve “Flashscore” etiketi taşımaz.',
   },
   {

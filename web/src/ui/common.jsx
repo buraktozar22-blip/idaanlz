@@ -44,7 +44,7 @@ export const Note = ({ children, kind = 'info' }) => <div class={`box ${kind}`}>
 
 export const Badge = ({ children, kind = '' }) => <span class={`badge ${kind}`}>{children}</span>;
 
-export const STATE_TR = { upcoming: 'Maç öncesi', live: 'Canlı', ft: 'Bitti', cancelled: 'İptal', abandoned: 'Yarıda kaldı', postponed: 'Ertelendi' };
+export const STATE_TR = { upcoming: 'Maç öncesi', live: 'Canlı', ft: 'Bitti', cancelled: 'İptal', abandoned: 'Yarıda kaldı', postponed: 'Ertelendi', nores: 'Sonuç henüz yok' };
 export const CAT_TR = { W: 'Kadın', Y: 'Genç (U23 altı)', R: 'Rezerv/B takımı' };
 export const SRC_TR = { sm: 'Smarkets', mb: 'Matchbook', fd: 'football-data' };
 export const FLAG_TR = { sys: 'Sistem uyumu', drop: 'Oran düşüşü', multi: 'Çok sağlayıcıda hareket', srcdiff: 'Kaynak farkı', xmkt: 'Piyasalar arası fark', hist: 'Benzer geçmiş' };

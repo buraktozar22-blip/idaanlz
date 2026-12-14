@@ -38,7 +38,7 @@ export const loadSignals = (mon) => load(`signals/${mon}.json`);
 export const loadRec = (mon) => load(`rec/${mon}.json`);
 
 export const HIST_MAIN = ['E0', 'E1', 'E2', 'E3', 'EC', 'SC0', 'SC1', 'SC2', 'SC3', 'D1', 'D2', 'I1', 'I2', 'SP1', 'SP2', 'F1', 'F2', 'N1', 'B1', 'P1', 'T1', 'G1'];
-export const HIST_EXTRA = ['ARG', 'AUT', 'BRA', 'CHN', 'DNK', 'FIN', 'IRL', 'JPN', 'MEX', 'NOR', 'POL', 'ROU', 'RUS', 'SWE', 'SUI', 'USA'];
+export const HIST_EXTRA = ['ARG', 'AUT', 'BRA', 'CHN', 'DNK', 'FIN', 'IRL', 'JPN', 'MEX', 'NOR', 'POL', 'ROU', 'RUS', 'SWE', 'SWZ', 'USA'];
 export const HIST_ALL = [...HIST_MAIN, ...HIST_EXTRA];
 
 /** Birden fazla geçmiş dosyasını yükler; yüklenemeyenleri ayrıca döndürür */
