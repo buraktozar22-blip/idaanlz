@@ -450,6 +450,9 @@ async function main() {
     if (entry.simN >= 30) entry.flags.push(['hist', `${entry.simN} benzer olasılıklı geçmiş maç`]);
     index.push(entry);
     f.sys = entry.sys; f.flags = entry.flags; f.xm = xm; f.q = q;
+    // Özet kartı için: benzer olasılıklı geçmiş maçların sonuç dağılımı (borsa olasılığı ±3 puan, yoksa ort. oran ±0,20)
+    const simR = [results.find((x) => x.sys.id === 'ornek-oab-olasilik')?.res, results.find((x) => x.sys.id === 'dis-oab-benzer')?.res].find((x) => x?.dist?.n >= 30);
+    f.simD = simR ? { n: simR.dist.n, r: simR.dist.r, ou: simR.dist.ou, kg: simR.dist.kg, from: simR.dist.from, to: simR.dist.to, by: simR === results.find((x) => x.sys.id === 'ornek-oab-olasilik')?.res ? 'prob' : 'odds' } : null;
 
     // sinyal günlüğü: ilk işaret zamanı kaydedilir, sonradan değiştirilmez
     if (kick > NOW) {

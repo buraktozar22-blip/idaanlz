@@ -1,4 +1,5 @@
 import { nesineRows } from './nesine.jsx';
+import { Ozet } from './ozet.jsx';
 import { useMemo, useState } from 'preact/hooks';
 import { loadMatch, loadRec, loadCoverage, loadHistMany, HIST_ALL, userSystems } from '../data.js';
 import { MARKETS, GROUPS, marketName, selName, marketGroup } from '../../../shared/markets.js';
@@ -282,16 +283,18 @@ export function Detail({ id, idx }) {
         {(f.flags || []).length ? <div class="flags">{f.flags.map(([k, t]) => <div class="flag"><Badge kind="flag">{FLAG_TR[k]}</Badge> {t}</div>)}</div> : null}
       </div>
 
-      <Section title="Avrupa – iddaa (Nesine) karşılaştırması">
+      <Ozet f={f} />
+
+      <Section title="Ayrıntı: Avrupa – iddaa (Nesine) karşılaştırması" open={false}>
         <Compare S={S.S} colNames={S.colNames} f={f} />
       </Section>
 
-      <Section title="Oran hareketi">
+      <Section title="Ayrıntı: oran hareketi" open={false}>
         {pk ? <MovementFor cells={S.S[pk.split('|')[0]]?.[pk.split('|')[1]]?.[pk.split('|')[2]] || {}} mk={pk.split('|')[0]} l={pk.split('|')[1]} sel={pk.split('|')[2]} colNames={S.colNames} series={f.odds} /> : <p class="muted">Oran kaydı yok.</p>}
         <p class="small muted">Başka bir seçimin hareketini görmek için aşağıdaki tabloda bir orana dokunun.</p>
       </Section>
 
-      <Section title={`Tüm piyasalar (${Object.keys(S.S).length})`}>
+      <Section title={`Ayrıntı: tüm piyasalar (${Object.keys(S.S).length})`} open={false}>
         <p class="small muted">Hücrelerde son maç önü oran ve ilk kayda göre değişim; “C” canlı oran. Soluk hücre: düşük likidite (borsada 10 birimden az) — fiyat güvenilmez olabilir. Oranlar geri (back) fiyatıdır.</p>
         {groups.map(([g, name, mks]) => (
           <Section title={`${name} (${mks.length})`} open={g === 'ms' || g === 'gol'}>
@@ -300,7 +303,7 @@ export function Detail({ id, idx }) {
         ))}
       </Section>
 
-      <Section title="Oran sistemleri ve ortak görüş">
+      <Section title="Ayrıntı: oran sistemleri" open={false}>
         <SystemsPanel f={f} idxEntry={entry} pool={null} />
       </Section>
 
