@@ -88,7 +88,7 @@ export async function collectSmarkets({ state, log, maxQuoteCalls = 60, fullHour
     url = nx ? `${API}/events/${nx}` : null;
     await sleep(300);
   }
-  const evs = events.filter((e) => / vs /.test(e.name) && e.start_datetime && Date.parse(e.start_datetime) < now + 14 * 864e5);
+  const evs = events.filter((e) => / vs /.test(e.name) && !/special|outright|^\d/i.test(e.full_slug.split('/')[3] || '') && !/special/i.test(e.name) && e.start_datetime && Date.parse(e.start_datetime) < now + 14 * 864e5);
   stats.events = evs.length;
   // 2) Piyasalar (etkinlik başına, 50'li gruplar)
   const markets = [];

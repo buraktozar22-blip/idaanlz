@@ -28,7 +28,8 @@ export function Research() {
         if (d.length) fl = [...fl, ['drop', `${d[0].bk}: ${d[0].sel} ${d[0].from} → ${d[0].to}`]];
       }
       if (mkt) fl = fl.filter((f) => f[0] !== 'drop' || (m.mv || []).some((x) => x.mk === mkt && x.ch <= -minDrop / 100));
-      if (!fl.length) return false;
+      // 'Benzer geçmiş' yalnızca bilgi; tek başına bir sinyal sayılmaz (kullanıcı özellikle seçmediyse)
+      if (!fl.some((f) => f[0] !== 'hist') && !flags.has('hist')) return false;
       if (flags.size && !fl.some((f) => flags.has(f[0]))) return false;
       m._fl = fl;
       return true;
@@ -42,7 +43,7 @@ export function Research() {
   return (
     <div>
       <Note>
-        Bu liste kesin sonuç, “banko” veya şike tespiti DEĞİLDİR. Yalnızca araştırmaya değer sinyalleri gösterir: olağan dışı oran hareketi, kaynaklar arası oran uyuşmazlığı, piyasalar arası mantık farkı, sistemlerin aynı yönü işaret etmesi ve benzer geçmiş maçların varlığı. Veri: {ago(idx.data.t)}.
+        Bu liste kesin sonuç, “banko” veya şike tespiti DEĞİLDİR. Yalnızca araştırmaya değer sinyalleri gösterir: olağan dışı oran hareketi, kaynaklar arası oran uyuşmazlığı, piyasalar arası mantık farkı, sistemlerin aynı yönü işaret etmesi. “Benzer geçmiş” tek başına sinyal sayılmaz, yalnızca bilgi olarak eklenir. Veri: {ago(idx.data.t)}.
       </Note>
       <div class="chips">
         {Object.entries(FLAG_TR).map(([k, l]) => <button class={flags.has(k) ? 'on' : ''} onClick={() => tog(k)}>{l}</button>)}
