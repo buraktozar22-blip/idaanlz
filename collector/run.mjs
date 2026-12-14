@@ -10,7 +10,7 @@ import { explain, sleep } from './http.mjs';
 import { splitSlug, mbSlug, FD_SLUG, normSlug } from './leagues.mjs';
 import { matchScore } from '../shared/teams.js';
 import { seriesKey, parseKey, fairProbs, isoToMin, minToIso } from '../shared/odds.js';
-import { settle } from '../shared/markets.js';
+import { settle, selName } from '../shared/markets.js';
 import { BUILTIN, liveCtx, HI } from '../shared/systems.js';
 import { makePool, runSystem, consensus } from '../shared/analysis.js';
 import { hashStr, trDateTime } from '../shared/util.js';
@@ -428,7 +428,11 @@ async function main() {
     entry.simN = sim?.n ?? null;
     const cons = consensus(results);
     entry.flags = [];
-    if (cons.groups[0]?.systems.length >= 2) entry.flags.push(['sys', `${cons.groups[0].systems.length} sistem aynı seçimi işaret ediyor`]);
+    if (cons.groups[0]?.systems.length >= 2) {
+      const g = cons.groups[0], pk = g.pick;
+      const io = q.iddaa?.[`${pk.mk}|${pk.line ?? ''}|${pk.sel}`]?.[1];
+      entry.flags.push(['sys', `${g.systems.length} sistem "${selName(pk.mk, pk.sel, pk.line)}" diyor: ${g.systems.map((s) => s.name).join(' + ')}.${io ? ` iddaa oranı ${String(io).replace('.', ',')}.` : ''} Not: bu sistemlerin hiçbiri geçmiş testte kâr etmedi; tek başına oynama sebebi değil.`]);
+    }
     const bigDrops = mv.filter((x) => x.ch <= -0.08 && x.t1 - x.t0 >= 60 && (x.liq == null || x.liq >= 20));
     if (bigDrops.length) entry.flags.push(['drop', `${bigDrops[0].bk}: ${bigDrops[0].mk === '1x2' ? 'MS ' + bigDrops[0].sel : bigDrops[0].mk + ' ' + bigDrops[0].sel} ${bigDrops[0].from} → ${bigDrops[0].to}`]);
     const provDrops = new Set(mv.filter((x) => x.mk === '1x2' && x.ch <= -0.05).map((x) => `${x.sel}:${x.bk}`));
@@ -447,7 +451,10 @@ async function main() {
     if (td && Math.abs(td.d) >= 0.05) entry.flags.push(['trdiff', `iddaa ile Avrupa borsası ${td.label} için ${(Math.abs(td.d) * 100).toFixed(1).replace('.', ',')} puan farklı: iddaa bu sonuca ${td.d > 0 ? 'daha YÜKSEK' : 'daha DÜŞÜK'} ihtimal veriyor (iddaa ${td.io.toFixed(2).replace('.', ',')}, borsa ${td.eo.toFixed(2).replace('.', ',')}). Aynı turda çekildi.`]);
     const xm = crossMarket(q);
     if (xm.length) entry.flags.push(['xmkt', xm[0]]);
-    if (entry.simN >= 30) entry.flags.push(['hist', `${entry.simN} benzer olasılıklı geçmiş maç`]);
+    if (entry.simN >= 30 && sim?.dist?.n) {
+      const D = sim.dist, pc = (x) => '%' + Math.round((x / D.n) * 100);
+      entry.flags.push(['hist', `Oranları buna benzeyen ${D.n} eski maçta sonuç: ev sahibi kazandı ${pc(D.r[1])}, beraberlik ${pc(D.r.X)}, deplasman kazandı ${pc(D.r[2])}; 2,5 üst ${pc(D.ou.O)}, karşılıklı gol ${pc(D.kg.Y)}.`]);
+    }
     index.push(entry);
     f.sys = entry.sys; f.flags = entry.flags; f.xm = xm; f.q = q;
     // Özet kartı için: benzer olasılıklı geçmiş maçların sonuç dağılımı (borsa olasılığı ±3 puan, yoksa ort. oran ±0,20)
