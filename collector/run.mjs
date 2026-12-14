@@ -286,9 +286,19 @@ function buildQ(f) {
     const k = `${p.mk}|${p.line ?? ''}|${p.sel}`;
     const fl = [pre[0][1], pre[pre.length - 1][1]];
     if (p.src === 'fd') { const s = BK2SRC[p.bk]; if (s) (q[s] ||= {})[k] = fl; }
-    else if ((f.liq[key] ?? 0) >= 5 || p.mk === '1x2') (exch[k] ||= []).push(fl);
+    else if ((f.liq[key] ?? 0) >= 5 || p.mk === '1x2') ((exch[p.src] ||= {})[k] = fl);
   }
-  for (const [k, arr] of Object.entries(exch)) (q.exch ||= {})[k] = [0, 1].map((i) => Math.round((arr.reduce((s, x) => s + x[i], 0) / arr.length) * 100) / 100);
+  // Borsa MS üçlüsü tutarsızsa (toplam ima olasılığı %108 üstü / %97 altı = işlem yok denecek kadar ince piyasa) özetlere alınmaz
+  const agg = {};
+  for (const [src, o] of Object.entries(exch)) {
+    const t = ['1', 'X', '2'].map((x) => o[`1x2||${x}`]?.[1]);
+    const sum = t.every(Boolean) ? t.reduce((a, x) => a + 1 / x, 0) : null;
+    for (const [k, fl] of Object.entries(o)) {
+      if (k.startsWith('1x2|') && (sum == null || sum > 1.08 || sum < 0.97)) continue;
+      (agg[k] ||= []).push(fl);
+    }
+  }
+  for (const [k, arr] of Object.entries(agg)) (q.exch ||= {})[k] = [0, 1].map((i) => Math.round((arr.reduce((s, x) => s + x[i], 0) / arr.length) * 100) / 100);
   return q;
 }
 
