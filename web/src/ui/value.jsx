@@ -74,7 +74,7 @@ export function BestOdds({ matches }) {
       <h3>En iyi iddaa oranları</h3>
       <div class={`box ${pos ? 'ok' : 'warn'}`}>
         {pos ? <><b>{pos} tercihte</b> iddaa oranı Avrupa’nın adil oranından yüksek (yeşil). Garanti değildir; oran değişmiş veya Avrupa piyasası ince olabilir.</>
-          : <>Şu an <b>Avrupa’dan yüksek iddaa oranı yok</b>. Aşağıdakiler iddaa’nın en az pay kestiği tercihler: {all.length} tercihin ortalaması {pc(avg)}, en iyileri bundan çok daha az kaybettirir. Değer çıkarsa en üstte yeşil görünür.</>}
+          : <>Şu an <b>Avrupa’dan yüksek iddaa oranı yok</b>. Aşağıdakiler iddaa’nın en az pay kestiği tercihler: {all.length} tercihin ortalaması {pc(avg)}, en iyileri bundan çok daha az kaybettirir. Değer çıkarsa yeşil görünür ("Değere göre" seçilince en üstte).</>}
       </div>
       <div class="chips">
         <button class={by === 'time' ? 'on' : ''} onClick={() => { setBy('time'); setN(10); }}>Saate göre (maç başına en iyi)</button>
