@@ -169,7 +169,16 @@ function findTarget(reg, s, ev, selfId) {
   }
   cands.sort((a, b) => b[0] - a[0]);
   const [b1, b2] = cands;
-  return b1 && b1[0] >= 0.75 && (!b2 || b2[0] < b1[0] - 0.1) ? b1[1] : null;
+  if (!b1 || b1[0] < 0.75) return null;
+  if (!b2 || b2[0] < b1[0] - 0.1) return b1[1];
+  // Birden çok yakın aday: hepsi aynı maçın farklı kaynaklardaki ayrı kayıtlarıysa (kaynakları çakışmıyor, birbirine uyuyor) birleştir
+  const top = cands.filter(([sc]) => sc >= b1[0] - 0.1).map(([, r]) => r);
+  const srcs = top.flatMap((r) => Object.keys(r.ids));
+  if (new Set(srcs).size !== srcs.length) return null;
+  const same = (x, y) => Math.max(...[[x.h, x.a], ...Object.values(x.names || {})].map(([h, a]) => matchScore({ kickoff: y.k, home: y.h, away: y.a, cat: y.cat }, { kickoff: x.k, home: h, away: a, cat: x.cat }, 45))) >= 0.75;
+  for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) if (!same(top[i], top[j])) return null;
+  for (const r of top.slice(1)) absorb(reg, state.map, r.id, top[0].id);
+  return top[0];
 }
 
 /** Ayrı kaydedilmiş maçı hedef kayda taşır: kaynak kimlikleri, adlar ve oran serileri korunur */
