@@ -110,3 +110,12 @@ test('kural motoru: eksik veri ve canlı bağlam', () => {
   assert.equal(runRule(sys, ctx).status, 'sig');
   assert.equal(runRule(sys, liveCtx({ q: {} })).status, 'na');
 });
+
+test('iddaa Türkçe yazımları ve (K) kadın eki eşleşir', async () => {
+  const { matchScore, teamCategory } = await import('../shared/teams.js');
+  const M = (a, b, c, d) => matchScore({ kickoff: '2026-12-17T20:00:00Z', home: a, away: b, cat: teamCategory(a) }, { kickoff: '2026-12-17T20:00:00Z', home: c, away: d, cat: teamCategory(c) });
+  assert.ok(M('Kızıl Yıldız', 'Trabzonspor', 'Crvena Zvezda', 'Trabzonspor') >= 0.75);
+  assert.ok(M('Bayern Münih (K)', 'Barcelona (K)', 'Bayern Munich (W)', 'Barcelona (W)') >= 0.75);
+  assert.equal(M('Manchester City (K)', 'Arsenal (K)', 'Manchester City', 'Arsenal'), 0);
+  assert.equal(teamCategory('Inter (K)'), 'W');
+});

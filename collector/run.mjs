@@ -158,6 +158,37 @@ function leagueOf(ev) {
   return { ...lg, ...names[lg.slug] };
 }
 
+function findTarget(reg, s, ev, selfId) {
+  const cands = [];
+  for (const r of Object.values(reg)) {
+    if (r.id === selfId || r.ids[s]) continue;
+    if (Math.abs(Date.parse(r.k) - Date.parse(ev.kickoff)) > 90 * 60000) continue;
+    const sc = Math.max(matchScore({ kickoff: r.k, home: r.h, away: r.a, cat: r.cat }, ev, 45),
+      ...Object.values(r.names || {}).map(([h, a]) => matchScore({ kickoff: r.k, home: h, away: a, cat: r.cat }, ev, 45)));
+    if (sc > 0) cands.push([sc, r]);
+  }
+  cands.sort((a, b) => b[0] - a[0]);
+  const [b1, b2] = cands;
+  return b1 && b1[0] >= 0.75 && (!b2 || b2[0] < b1[0] - 0.1) ? b1[1] : null;
+}
+
+/** Ayrı kaydedilmiş maçı hedef kayda taşır: kaynak kimlikleri, adlar ve oran serileri korunur */
+function absorb(reg, map, fromId, toId) {
+  const a = reg[fromId], b = reg[toId];
+  for (const [k, v] of Object.entries(a.ids)) if (!b.ids[k]) b.ids[k] = v;
+  b.names = { ...a.names, ...b.names };
+  b.seen = { ...(a.seen || {}), ...(b.seen || {}) };
+  if (a.first < b.first) b.first = a.first;
+  const fa = mf(fromId), fb = mf(toId);
+  for (const [k, ser] of Object.entries(fa.odds)) if (!fb.odds[k]) fb.odds[k] = ser;
+  Object.assign(fb.liq, { ...fa.liq, ...fb.liq }); Object.assign(fb.sts, { ...fa.sts, ...fb.sts });
+  for (const [k, v] of Object.entries(map)) if (v === fromId) map[k] = toId;
+  delete reg[fromId];
+  matchFiles.delete(fromId);
+  try { fs.rmSync(path.join(DIR, `m/${fromId}.json`)); } catch {}
+  log(`Birleştirildi: ${a.h} – ${a.a} → ${b.h} – ${b.a}`);
+}
+
 function mergeEvents() {
   const reg = state.reg, map = state.map;
   const touched = new Set();
@@ -166,6 +197,11 @@ function mergeEvents() {
     for (const ev of evs || []) {
       const key = `${s}:${ev.sid}`;
       let id = map[key];
+      // Daha önce tek kaynakla ayrı kaydedilmiş maç (ör. yalnız iddaa): yeni ad eşleştirmesiyle başka kayıtla birleşebilir
+      if (id && reg[id] && reg[id].st === 'upcoming' && Object.keys(reg[id].ids).length === 1 && reg[id].ids[s]) {
+        const t = findTarget(reg, s, ev, id);
+        if (t) { absorb(reg, map, id, t.id); id = t.id; map[key] = id; }
+      }
       if (!id || !reg[id]) {
         const cands = [];
         for (const r of Object.values(reg)) {

@@ -8,6 +8,13 @@ const WEAK = new Set(['real', 'atletico', 'olympique', 'stade', 'racing', 'sport
 // Kaynaklar arası bilinen yazım farkları (normalize edilmiş biçimde)
 const ALIAS = {
   'fc masr': 'zed', 'fc zed': 'zed', 'zed fc': 'zed',
+  // iddaa'nın Türkçe / kısaltılmış yazımları
+  'kizil yildiz': 'crvena zvezda', 'red star belgrade': 'crvena zvezda', 'red star': 'crvena zvezda', 'fk crvena zvezda': 'crvena zvezda',
+  'levski sofya': 'levski sofia', 'ludogorets razgrad': 'ludogorets', 'kaizer ch': 'kaizer chiefs', 'ura fc': 'uganda revenue authority', 'ura': 'uganda revenue authority',
+  'hamkam': 'hamarkameratene', 'bayern munih': 'bayern munchen', 'st truidense': 'sint truidense', 'kigezi homeboyz fc': 'kigezi homeboys fc',
+  'abo qair semads': 'abu qair semad', 'el gouna fc': 'el gounah', 'el gouna': 'el gounah', 'al masry': 'el masry', 'ghazl el mahallah': 'ghazl al mehalla',
+  'al shabab fc ksa': 'al shabab riyadh', 'ue sant andreu': 'unio esportiva sant andreu', 'inter club de escaldes': 'inter escaldes', "inter club d'escaldes": 'inter escaldes',
+  'oud heuverlee leuven': 'oh leuven', 'oud heverlee leuven': 'oh leuven', 'hb koege': 'hb koge', 'kfco beerschot wilrijk': 'beerschot',
   'man city': 'manchester city', 'man utd': 'manchester united', 'man united': 'manchester united',
   'spurs': 'tottenham', 'tottenham hotspur': 'tottenham', 'wolves': 'wolverhampton', 'wolverhampton wanderers': 'wolverhampton',
   'nottm forest': 'nottingham forest', "nott'm forest": 'nottingham forest', 'sheff utd': 'sheffield united', 'sheffield utd': 'sheffield united',
@@ -46,7 +53,7 @@ export function teamCategory(name, competition = '') {
   const s = ` ${fold(name)} `;
   const c = ` ${fold(competition)} `;
   const WRE = /\b(women|womens|ladies|femenino|femenina|feminine|feminin|frauen|femminile|dames|kadin|vrouwen|damer|kvinner|kvinnor|naiset|wsl|nwsl)\b/;
-  if (/\(W\)/i.test(raw) || / w $/.test(s) || WRE.test(s) || WRE.test(c)) return 'W';
+  if (/\(W\)/i.test(raw) || /\(K\)/.test(raw) || / w $/.test(s) || WRE.test(s) || WRE.test(c)) return 'W';
   const YRE = /\b(u ?1[5-9]|u ?2[0-3]|sub ?1[5-9]|sub ?2[0-3]|youth|primavera|juvenil|junior|juniors|olympic)\b/;
   if (YRE.test(s) || YRE.test(c)) return 'Y';
   if (/ (ii|iii|b|reserves|reserve|res|amateure) $/.test(s) || /^ jong /.test(s)) return 'R';
@@ -57,7 +64,8 @@ export function teamCategory(name, competition = '') {
 export function normTeam(name) {
   let s = fold(name)
     .replace(/\(w\)|\bw\b|\bwomen\b|\bwomens\b|\bladies\b|\bfemenino\b|\bfeminine\b|\bfrauen\b/g, ' ')
-    .replace(/\s+/g, ' ').trim();
+    .replace(/\s+/g, ' ').trim()
+    .replace(/ k$/, ''); // iddaa: "Takım (K)" = kadın takımı
   if (ALIAS[s]) s = ALIAS[s];
   return s;
 }
