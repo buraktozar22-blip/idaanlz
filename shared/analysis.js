@@ -5,7 +5,7 @@
 import { HI, histCtx, runRule, decisionTime, evalExpr } from './systems.js';
 import { fairProbs } from './odds.js';
 import { settle, profit, selKey } from './markets.js';
-import { teamSimilarity } from './teams.js';
+import { teamSimilarity, normTeam, teamCategory } from './teams.js';
 
 /** Geçmiş havuzu: { rows: [[...], ...], lg: [lig kodu, ...] } */
 export function makePool(files) {
@@ -49,6 +49,7 @@ export function findSimilar(pool, vec, spec, opt = {}) {
     if (opt.before && r[HI.d] >= opt.before) continue;
     if (opt.league && pool.lg[it[3]] !== opt.league) continue;
     if (opt.homeTeam && teamSimilarity(r[HI.h], opt.homeTeam) < 0.85) continue;
+    if (opt.awayTeam && teamSimilarity(r[HI.a], opt.awayTeam) < 0.85) continue;
     out.push(it[3]);
   }
   return out;
@@ -80,6 +81,65 @@ export function distribution(pool, ids) {
   return d;
 }
 
+const HTFT = ['1/1', '1/X', '1/2', 'X/1', 'X/X', 'X/2', '2/1', '2/X', '2/2'];
+const P = (x) => `%${Math.round(x * 100)}`;
+
+/**
+ * İY/MS uyarlaması: ev sahibinin evinde + deplasman takımının deplasmanda, MS oranları benzer geçmiş maçlarının
+ * 9 İY/MS sonucu dağılımı; aynı oranlı TÜM maçların dağılımıyla karşılaştırılır (takım eğilimi).
+ */
+/** Takım adına göre geçmiş satırları (ev / deplasman), önbellekli */
+function teamRows(pool, name, side) {
+  let T = pool.cache.get('teams');
+  if (!T) {
+    T = { h: new Map(), a: new Map(), names: new Set(), look: new Map() };
+    pool.rows.forEach((r, i) => {
+      for (const [sd, col] of [['h', HI.h], ['a', HI.a]]) { const k = normTeam(r[col]); T.names.add(k); (T[sd].get(k) || T[sd].set(k, []).get(k)).push(i); }
+    });
+    pool.cache.set('teams', T);
+  }
+  let keys = T.look.get(name);
+  if (!keys) {
+    const k = normTeam(name);
+    keys = T.names.has(k) ? [k] : [...T.names].filter((x) => teamSimilarity(x, name) >= 0.85);
+    T.look.set(name, keys);
+  }
+  return keys.flatMap((k) => T[side].get(k) || []);
+}
+
+function teamSimilar(pool, vec, sp, name, side, before) {
+  const out = [];
+  for (const i of teamRows(pool, name, side)) {
+    const r = pool.rows[i];
+    if (before && r[HI.d] >= before) continue;
+    const c = histCtx(r, pool.lg[i]);
+    const o = ['1', 'X', '2'].map((s) => c.odd(sp.histSrc, '1x2', null, s, sp.histWhen));
+    if (o.some((x) => !(x > 1))) continue;
+    if (o.every((x, j) => Math.abs(x - vec[j]) <= sp.teamTol + 1e-9)) out.push(i);
+  }
+  return out;
+}
+
+function runHtft(sys, ctx, pool, opt, vec, o, when) {
+  const sp = sys.spec, before = opt.before || ctx.date;
+  const gen = findSimilar(pool, vec, sp, { before });
+  if (ctx.kind === 'live' && (teamCategory(ctx.home) !== 'M' || teamCategory(ctx.away) !== 'M' || ctx.match?.cat && ctx.match.cat !== 'M')) return { status: 'na', reason: 'Geçmiş veride yalnızca erkek A takımları var (kadın, genç ve B takımları yok)' };
+  const tH = teamSimilar(pool, vec, sp, ctx.home, 'h', before);
+  const tA = teamSimilar(pool, vec, sp, ctx.away, 'a', before);
+  const team = [...new Set([...tH, ...tA])];
+  const dT = distribution(pool, team), dG = distribution(pool, gen);
+  const base = { dist: dT, n: dT.nHt, when };
+  if (!tH.length && !tA.length) return { status: 'na', reason: 'Takımların geçmiş verisi bulunamadı veya adı eşleşmedi', ...base };
+  const sh = (d, k) => (d.nHt ? (d.htft[k] || 0) / d.nHt : 0);
+  const txt = (d) => HTFT.map((k) => [k, sh(d, k)]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${P(v)}`).join(', ');
+  const info = `Takımların benzer oranlı ${dT.nHt} maçı (ev sahibi evinde ${tH.length}, deplasman takımı deplasmanda ${tA.length}): ${txt(dT)}. Aynı oranlı tüm ${dG.nHt} maç: ${txt(dG)}.`;
+  if (dT.nHt < sp.minN) return { status: 'none', reason: `Benzer oranlı takım maçı yetersiz (${dT.nHt} < ${sp.minN}). ${dT.nHt ? info : ''}`, ...base };
+  const edges = HTFT.map((k) => sh(dT, k) - sh(dG, k));
+  let bi = 0; edges.forEach((e, i) => { if (e > edges[bi]) bi = i; });
+  if (edges[bi] < sp.minEdge || sh(dT, HTFT[bi]) < sp.minShare) return { status: 'none', reason: `Takımların İY/MS dağılımı genel dağılımdan belirgin farklı değil. ${info}`, ...base };
+  return { status: 'sig', pick: { mk: 'htft', sel: HTFT[bi], line: null }, reason: `${HTFT[bi]}: takımlarda ${P(sh(dT, HTFT[bi]))}, genelde ${P(sh(dG, HTFT[bi]))}. ${info}`, ...base, edges };
+}
+
 /** Benzerlik sistemi: hedef bağlamı (canlı veya geçmiş) için işaret üretir */
 export function runSimilar(sys, ctx, pool, opt = {}) {
   const sp = sys.spec;
@@ -88,8 +148,10 @@ export function runSimilar(sys, ctx, pool, opt = {}) {
   const o = ['1', 'X', '2'].map((s) => ctx.odd(src, '1x2', null, s, when));
   if (o.some((x) => !(x > 1))) return { status: 'na', reason: `${src === 'avg' ? 'Piyasa ortalaması' : 'Borsa'} MS oranı yok` };
   const vec = sp.mode === 'prob' ? fairProbs(o) : o;
+  if (sp.target === 'htft') return runHtft(sys, ctx, pool, opt, vec, o, when);
   let homeTeam = null;
   if (sp.sameTeam) homeTeam = ctx.home;
+  if (sp.sameTeam && ctx.kind === 'live' && (teamCategory(ctx.home) !== 'M' || ctx.match?.cat && ctx.match.cat !== 'M')) return { status: 'na', reason: 'Geçmiş veride yalnızca erkek A takımları var (kadın, genç ve B takımları yok)' };
   const ids = findSimilar(pool, vec, sp, { before: opt.before || ctx.date, league: sp.sameTeam ? opt.league : null, homeTeam });
   const dist = distribution(pool, ids);
   if (sp.sameTeam && !ids.length) return { status: 'na', reason: 'Takımın geçmiş verisi bulunamadı veya adı eşleşmedi', dist, n: 0 };
