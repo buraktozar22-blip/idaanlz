@@ -51,10 +51,25 @@ export function liveCtx(m) {
   const q = m.q || {};
   return {
     kind: 'live', match: m, league: m.lg, date: m.k?.slice(0, 10), home: m.h, away: m.a, result: m.sc || null,
+    derived: null,
     odd(src, mk, line, sel, when) {
       const v = q[src]?.[`${mk}|${line ?? ''}|${sel}`];
-      if (!v) return null;
-      return (when === 'close' ? v[1] : v[0]) ?? null;
+      if (v) return (when === 'close' ? v[1] : v[0]) ?? null;
+      // Piyasa ortalaması (football-data) yoksa: borsa, Pinnacle veya iddaa oranlarından payı çıkarılıp
+      // tipik ortalama payıyla (%5) "ortalama benzeri" oran türetilir. Geçmiş havuz da ortalama oran kullandığı için kıyas tutarlı kalır.
+      if (src !== 'avg' || when === 'pre') return null;
+      const sels = GROUP[mk];
+      if (!sels || !sels.includes(sel)) return null;
+      for (const alt of ['pin', 'exch', 'iddaa']) {
+        const os = sels.map((s) => q[alt]?.[`${mk}|${line ?? ''}|${s}`]?.[1]);
+        if (os.some((o) => !(o > 1))) continue;
+        const sum = os.reduce((a, o) => a + 1 / o, 0);
+        if (alt === 'exch' && (sum > 1.08 || sum < 0.97)) continue;
+        const fp = fairProbs(os);
+        this.derived = alt;
+        return Math.round((1 / (fp[sels.indexOf(sel)] * 1.05)) * 100) / 100;
+      }
+      return null;
     },
     ahLine(src, when) {
       const keys = Object.keys(q[src] || {}).filter((k) => k.startsWith('ah|'));
@@ -205,7 +220,7 @@ export const BUILTIN = [
     conditionsText: ['Kaynakta tolerans ve “gün” koşulunun tam tanımı yok'],
     pickText: 'Kaynakta seçim kuralı yazmıyor.',
     needs: 'Geçmiş İY/MS oranları. Ücretsiz tarihsel İY/MS oranı kaynağı bulunamadı; uygulama borsa İY/MS oranlarını kurulumdan itibaren kaydediyor.',
-    blocked: 'Geçmiş İY/MS oranı yok. Kendi kayıtlarımız biriktikçe (her maçın ilk ve son İY/MS oranı arşivleniyor) bu sistem çalışabilir hâle gelecek.',
+    blocked: 'Bu sistem eski maçların İY/MS ORANLARINI istiyor; bu oranlar ücretsiz hiçbir kaynakta yok. Eski maçların İY/MS SONUÇLARI ve skorları ise var: maç sayfasının üstündeki Özet’te benzer maçlarda İY/MS ve skor dağılımı görünür.',
     notes: [],
   },
   {

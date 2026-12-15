@@ -468,7 +468,8 @@ async function main() {
     // sistemler (yalnızca maç önü ve henüz başlamamış maçlar için yeni işaret)
     const ctx = liveCtx(entry);
     const results = BUILTIN.map((sys) => ({ sys, res: runSystem(sys, ctx, pool, { before: r.k.slice(0, 10) }) }));
-    entry.sys = results.map(({ sys, res }) => [sys.id, res.status, res.pick ? `${res.pick.mk}|${res.pick.line ?? ''}|${res.pick.sel}` : null, res.n ?? null, res.reason || null]);
+    const DER = { pin: 'Pinnacle', exch: 'Avrupa borsası', iddaa: 'iddaa' };
+    entry.sys = results.map(({ sys, res }) => [sys.id, res.status, res.pick ? `${res.pick.mk}|${res.pick.line ?? ''}|${res.pick.sel}` : null, res.n ?? null, res.reason || (ctx.derived && res.status !== 'na' && !q.avg ? `Piyasa ortalaması yok; ${DER[ctx.derived]} oranından payı çıkarılarak türetilen oranla çalıştı` : null)]);
     const sim = results.find((x) => x.sys.id === 'ornek-oab-olasilik')?.res;
     entry.simN = sim?.n ?? null;
     const cons = consensus(results);
@@ -504,7 +505,7 @@ async function main() {
     f.sys = entry.sys; f.flags = entry.flags; f.xm = xm; f.q = q;
     // Özet kartı için: benzer olasılıklı geçmiş maçların sonuç dağılımı (borsa olasılığı ±3 puan, yoksa ort. oran ±0,20)
     const simR = [results.find((x) => x.sys.id === 'ornek-oab-olasilik')?.res, results.find((x) => x.sys.id === 'dis-oab-benzer')?.res].find((x) => x?.dist?.n >= 30);
-    f.simD = simR ? { n: simR.dist.n, r: simR.dist.r, ou: simR.dist.ou, kg: simR.dist.kg, from: simR.dist.from, to: simR.dist.to, by: simR === results.find((x) => x.sys.id === 'ornek-oab-olasilik')?.res ? 'prob' : 'odds' } : null;
+    f.simD = simR ? { n: simR.dist.n, r: simR.dist.r, ou: simR.dist.ou, kg: simR.dist.kg, nHt: simR.dist.nHt, htft: simR.dist.htft, sc: Object.entries(simR.dist.scores).sort((a, b) => b[1] - a[1]).slice(0, 8), from: simR.dist.from, to: simR.dist.to, by: simR === results.find((x) => x.sys.id === 'ornek-oab-olasilik')?.res ? 'prob' : 'odds' } : null;
 
     // sinyal günlüğü: ilk işaret zamanı kaydedilir, sonradan değiştirilmez
     if (kick > NOW) {
