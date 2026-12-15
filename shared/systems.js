@@ -57,11 +57,11 @@ export function liveCtx(m) {
       if (v) return (when === 'close' ? v[1] : v[0]) ?? null;
       // Piyasa ortalaması (football-data) yoksa: borsa, Pinnacle veya iddaa oranlarından payı çıkarılıp
       // tipik ortalama payıyla (%5) "ortalama benzeri" oran türetilir. Geçmiş havuz da ortalama oran kullandığı için kıyas tutarlı kalır.
-      if (src !== 'avg' || when === 'pre') return null;
+      if (src !== 'avg') return null;
       const sels = GROUP[mk];
       if (!sels || !sels.includes(sel)) return null;
       for (const alt of ['pin', 'exch', 'iddaa']) {
-        const os = sels.map((s) => q[alt]?.[`${mk}|${line ?? ''}|${s}`]?.[1]);
+        const os = sels.map((s) => q[alt]?.[`${mk}|${line ?? ''}|${s}`]?.[when === 'close' ? 1 : 0]);
         if (os.some((o) => !(o > 1))) continue;
         const sum = os.reduce((a, o) => a + 1 / o, 0);
         if (alt === 'exch' && (sum > 1.08 || sum < 0.97)) continue;
