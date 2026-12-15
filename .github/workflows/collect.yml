@@ -2,7 +2,8 @@ name: Veri toplayıcı
 
 # ~30 dakikada bir: Smarkets + Matchbook oranları/maçları, football-data fikstür ve geçmiş dosyaları.
 # Sonuç "data" dalına tek commit olarak yazılır (dal şişmez); uygulama dosyaları oradan okur.
-# Not: GitHub zamanlanmış işleri yoğunlukta 10-60 dk geciktirebilir; bu yöntem gerçek zamanlı değildir.
+# Not: GitHub zamanlanmış işleri sık sık atlıyor/geciktiriyor (gözlenen: ~2 saatte bir). Bu yüzden her çalışma
+# 3 tur toplar (turlar arası ~30 dk). Gerçek zamanlı değildir.
 on:
   schedule:
     - cron: '7,37 * * * *'
@@ -21,7 +22,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,22 +36,28 @@ jobs:
           else
             mkdir data-branch
           fi
-      - name: Topla
-        run: node collector/run.mjs data-branch
-      - name: Veri dalına yaz
+      - name: Topla ve yaz (3 tur, ~30 dk arayla; push ile tetiklenince tek tur)
         run: |
-          cd data-branch
-          rm -rf .git 2>/dev/null || true
-          cd ..
-          git worktree prune
-          tmp=$(mktemp -d)
-          cp -r data-branch/. "$tmp"/
-          cd "$tmp"
-          printf 'Oran Araştırma toplayıcı verisi. Kişisel, ticari olmayan kullanım içindir; yeniden dağıtmayın.\n' > README.md
-          git init -q -b data
-          git config user.name "oran-toplayici"
-          git config user.email "oran-toplayici@users.noreply.github.com"
-          git add -A
-          git commit -qm "Veri $(date -u +%Y-%m-%dT%H:%MZ)"
-          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-          for i in 1 2 3 4; do git push -f origin data && break || sleep $((i*10)); done
+          rounds=3; [ "${{ github.event_name }}" = "schedule" ] || rounds=1
+          for r in $(seq 1 $rounds); do
+            start=$(date +%s)
+            node collector/run.mjs data-branch || { echo "Tur $r başarısız"; [ $r -eq 1 ] && exit 1; break; }
+            tmp=$(mktemp -d)
+            cp -r data-branch/. "$tmp"/
+            rm -rf "$tmp/.git"
+            (
+              cd "$tmp"
+              printf 'Oran Araştırma toplayıcı verisi. Kişisel, ticari olmayan kullanım içindir; yeniden dağıtmayın.\n' > README.md
+              git init -q -b data
+              git config user.name "oran-toplayici"
+              git config user.email "oran-toplayici@users.noreply.github.com"
+              git add -A
+              git commit -qm "Veri $(date -u +%Y-%m-%dT%H:%MZ)"
+              git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+              for i in 1 2 3 4; do git push -f origin data && break || sleep $((i*10)); done
+            )
+            rm -rf "$tmp"
+            if [ $r -lt $rounds ]; then
+              wait=$((1800 - ($(date +%s) - start))); [ $wait -gt 0 ] && sleep $wait
+            fi
+          done

@@ -104,7 +104,7 @@ export function Matches() {
   return (
     <div>
       <div class={`fresh ${stale ? 'warn' : ''}`}>
-        Son veri: <b>{ago(idx.data.t)}</b> ({new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', timeZone: 'Europe/Istanbul' }).format(new Date(idx.data.t))}). Oranlar yaklaşık 30 dakikada bir toplanır; anlık değildir. <a href="#/nesine">Nesine oranlarını aktar →</a>
+        Son veri: <b>{ago(idx.data.t)}</b> ({new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', timeZone: 'Europe/Istanbul' }).format(new Date(idx.data.t))}). Oranlar genelde 30–60 dakikada bir toplanır; anlık değildir. <a href="#/nesine">Nesine oranlarını aktar →</a>
         {stale && <div><b>Uyarı:</b> veri 3 saatten eski. Toplayıcı gecikmiş olabilir — <a href="#/durum">Veri Durumu</a>.</div>}
       </div>
       <BestOdds matches={all} />

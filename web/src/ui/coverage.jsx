@@ -95,7 +95,7 @@ export function Status() {
       )}
       {s && (
         <div class={`box ${ago_h > 3 ? 'warn' : 'info'}`}>
-          <b>Toplayıcı:</b> son çalışma {ago(s.lastRun)} ({trDateTime(s.lastRun)}). GitHub Actions zamanlayıcısıyla ~30 dakikada bir çalışır; GitHub yoğunlukta 10–60 dk gecikebilir. Gerçek zamanlı değildir.
+          <b>Toplayıcı:</b> son çalışma {ago(s.lastRun)} ({trDateTime(s.lastRun)}). GitHub Actions ile çalışır; her çalışma ~30 dk arayla 3 tur toplar, ama GitHub çalışmaları geciktirdiği için aralık bazen 1 saati geçer. Gerçek zamanlı değildir.
           {ago_h > 3 && <div><b>Uyarı:</b> son çalışmanın üzerinden 3 saatten fazla geçti.</div>}
           <div class="small">Bu turda: {s.counts?.matches} maç ({s.counts?.upcoming} maç öncesi, {s.counts?.live} canlı, {s.counts?.ft} biten), {s.counts?.leagues} lig, {s.counts?.countries} ülke/bölge, {s.counts?.series?.toLocaleString('tr')} oran serisi. Geçmiş arşiv: {s.history?.files} lig dosyası, {s.history?.matches?.toLocaleString('tr')} maç.</div>
         </div>
