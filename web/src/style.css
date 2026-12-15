@@ -96,3 +96,4 @@ tr.nes td{color:var(--mut);font-style:italic}
 b.up,.up{color:#15803d}.dn{color:#b91c1c}
 .box.ok{background:#f0fdf4;border-color:#bbf7d0}
 .best{margin:8px 0 14px}.best h3{margin:6px 0}.best-tbl td,.best-tbl th{font-size:14px}.best-tbl tr{cursor:pointer}.best-tbl td:nth-child(n+3){white-space:nowrap}.best .more{margin:6px 0;width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:#fff}
+.best-tbl .dayrow td{background:#f1f5f9;font-size:13px}
