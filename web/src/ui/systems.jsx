@@ -150,7 +150,12 @@ export function SystemDetail({ id }) {
       {s.source && (
         <div class="box info small">
           <b>Kaynak:</b> <a href={s.source.url} target="_blank" rel="noopener">{s.source.site}</a> — {s.source.page}<br />
+          {s.source.author ? <><b>Yazan:</b> {s.source.author}{s.source.date ? `, ${s.source.date}` : ''}<br /></> : null}
           <b>Kaynaktan alıntı:</b> {s.source.quote}<br />
+          {(s.source.quotes || []).map((q) => <>{q}<br /></>)}
+          {s.source.says ? <><b>Kaynak ne diyor:</b> {s.source.says}<br /></> : null}
+          {s.source.missing ? <><b>Kaynakta olmayan:</b> {s.source.missing}<br /></> : null}
+          {s.origin === 'ornek' ? <><b>Not:</b> Bu sistem kaynaktan esinlenen bir UYGULAMA UYARLAMASIDIR; kaynakta yazmayan kısımlar aşağıda “Koşullar”da belirtilmiştir.<br /></> : null}
           <b>Kontrol tarihi:</b> {s.source.checked} (sayfa bu tarihte gerçekten açılıp okundu)
         </div>
       )}
