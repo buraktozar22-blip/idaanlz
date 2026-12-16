@@ -45,7 +45,7 @@ export function BestOdds({ matches }) {
       </div>
       {by === 'sz' ? <div class="box info"><b>Tek öneri</b>: her maç için en fazla 1 tercih (tutma ihtimali en az %40, iddaa oranı en az 1,50). ✓ = değerli (iddaa adil orandan yüksek; geçmişte %{Math.round(SUZGEC_TEST.hit * 100)} tuttu, ort. oran {fmtO(SUZGEC_TEST.odds)}). Diğerleri “aday”: geçmişte %{Math.round(ADAY_TEST.hit * 100)} tuttu, ort. oran {fmtO(ADAY_TEST.odds)}; iddaa payı yüzünden uzun vadede kayıp. Her 2 öneriden yaklaşık 1’i yatar; bu normaldir.</div> : null}
       <div class="chips">
-        <button class={by === 'sz' ? 'on' : ''} onClick={() => { setBy('sz'); setN(10); }}>Süzgeç ({sz.length})</button>
+        <button class={by === 'sz' ? 'on' : ''} onClick={() => { setBy('sz'); setN(10); }}>Tek öneri ({sz.length})</button>
         <button class={by === 'time' ? 'on' : ''} onClick={() => { setBy('time'); setN(10); }}>Saate göre (maç başına en iyi)</button>
         <button class={by === 'ev' ? 'on' : ''} onClick={() => { setBy('ev'); setN(10); }}>Değere göre (tümü)</button>
       </div>
