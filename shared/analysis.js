@@ -169,18 +169,29 @@ function runHtftModel(sys, ctx, pool, opt, p, when) {
   const B = htftBuckets(pool, sp);
   const list = B.get(`${Math.round(p[0] / sp.w)}|${Math.round(p[2] / sp.w)}`) || [];
   const h = {}, sc = {};
-  let n = 0;
-  for (const [d, hf, s] of list) { if (before && d >= before) break; n++; h[hf] = (h[hf] || 0) + 1; sc[s] = (sc[s] || 0) + 1; }
-  if (n < sp.minN) return { status: 'none', reason: `Bu oranlarda yeterli geçmiş maç yok (${n} < ${sp.minN})`, n };
+  let n = 0, from = null, to = null;
+  const dist = { n: 0, nHt: 0, r: { 1: 0, X: 0, 2: 0 }, ou: { O: 0, U: 0 }, kg: { Y: 0, N: 0 }, htft: h, scores: sc };
+  for (const [d, hf, s] of list) {
+    if (before && d >= before) break;
+    n++; h[hf] = (h[hf] || 0) + 1; sc[s] = (sc[s] || 0) + 1;
+    const [a, b] = s.split('-').map(Number);
+    dist.r[hf.slice(2)]++; dist.ou[a + b > 2.5 ? 'O' : 'U']++; dist.kg[a > 0 && b > 0 ? 'Y' : 'N']++;
+    if (!from) from = d; to = d;
+  }
+  Object.assign(dist, { n, nHt: n, from, to });
+  if (n < sp.minN) return { status: 'none', reason: `Bu oranlarda yeterli geçmiş maç yok (${n} < ${sp.minN})`, n, dist };
   const top = Object.entries(h).sort((a, b) => b[1] - a[1]);
   const tops = Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const P = (x) => `%${Math.round((x / n) * 100)}`;
-  const info = `Oranları buna benzeyen ${n} eski maçta İY/MS: ${top.slice(0, 4).map(([k, v]) => `${k} ${P(v)}`).join(', ')}. En sık skorlar: ${tops.map(([k, v]) => `${k} ${P(v)}`).join(', ')}.`;
+  const alt = top.find(([k]) => k !== '1/1' && k !== '2/2');
+  const aio = alt && ctx.kind === 'live' ? ctx.odd('iddaa', 'htft', null, alt[0], 'close') : null;
+  const altTxt = alt ? ` 1/1–2/2 dışında en olası: ${alt[0]} ${P(alt[1])} (adil ${(n / alt[1]).toFixed(2).replace('.', ',')}${aio ? `, iddaa ${String(aio).replace('.', ',')} → ${aio * alt[1] / n >= 1 ? 'DEĞERLİ' : 'değersiz'}` : ''}).` : '';
+  const info = `Oranları buna benzeyen ${n} eski maçta İY/MS: ${top.slice(0, 4).map(([k, v]) => `${k} ${P(v)}`).join(', ')}.${altTxt} En sık skorlar: ${tops.map(([k, v]) => `${k} ${P(v)}`).join(', ')}.`;
   const share = top[0][1] / n;
   const io = ctx.kind === 'live' ? ctx.odd('iddaa', 'htft', null, top[0][0], 'close') : null;
   const val = io ? ` iddaa ${String(io).replace('.', ',')} · adil ${(1 / share).toFixed(2).replace('.', ',')} → ${io * share >= 1 ? 'DEĞERLİ' : `değersiz (${Math.round((io * share - 1) * 100)}%)`}.` : '';
-  if (share < sp.minShare) return { status: 'none', reason: `En olası İY/MS ${top[0][0]} yalnızca ${P(top[0][1])}; eşik %${Math.round(sp.minShare * 100)}. ${info}`, n };
-  return { status: 'sig', pick: { mk: 'htft', sel: top[0][0], line: null }, n, reason: `${top[0][0]} tahmini tutma ${P(top[0][1])}.${val} ${info}`, when };
+  if (share < sp.minShare) return { status: 'none', reason: `En olası İY/MS ${top[0][0]} yalnızca ${P(top[0][1])}; eşik %${Math.round(sp.minShare * 100)}. ${info}`, n, dist };
+  return { status: 'sig', pick: { mk: 'htft', sel: top[0][0], line: null }, n, dist, reason: `${top[0][0]} tahmini tutma ${P(top[0][1])}.${val} ${info}`, when };
 }
 
 /** Benzerlik sistemi: hedef bağlamı (canlı veya geçmiş) için işaret üretir */

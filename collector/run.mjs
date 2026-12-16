@@ -504,7 +504,7 @@ async function main() {
     index.push(entry);
     f.sys = entry.sys; f.flags = entry.flags; f.xm = xm; f.q = q;
     // Özet kartı için: benzer olasılıklı geçmiş maçların sonuç dağılımı (borsa olasılığı ±3 puan, yoksa ort. oran ±0,20)
-    const simR = [results.find((x) => x.sys.id === 'ornek-oab-olasilik')?.res, results.find((x) => x.sys.id === 'dis-oab-benzer')?.res].find((x) => x?.dist?.n >= 30);
+    const simR = [results.find((x) => x.sys.id === 'ornek-oab-olasilik')?.res, results.find((x) => x.sys.id === 'dis-oab-benzer')?.res, results.find((x) => x.sys.id === 'ornek-iyms-olasilik')?.res].find((x) => x?.dist?.n >= 30);
     f.simD = simR ? { n: simR.dist.n, r: simR.dist.r, ou: simR.dist.ou, kg: simR.dist.kg, nHt: simR.dist.nHt, htft: simR.dist.htft, sc: Object.entries(simR.dist.scores).sort((a, b) => b[1] - a[1]).slice(0, 8), from: simR.dist.from, to: simR.dist.to, by: simR === results.find((x) => x.sys.id === 'ornek-oab-olasilik')?.res ? 'prob' : 'odds' } : null;
 
     // sinyal günlüğü: ilk işaret zamanı kaydedilir, sonradan değiştirilmez

@@ -41,6 +41,8 @@ export function Ozet({ f }) {
       rows.push({ label, io, fair, p, ev, ref: ref?.src, hp: h && (h._n || d.n) ? (h[s] || 0) / (h._n || d.n) : null });
     });
   }
+  const alts = d?.htft && d.nHt >= 30 ? Object.entries(d.htft).filter(([k]) => k !== '1/1' && k !== '2/2').map(([k, v]) => ({ k, p: v / d.nHt, io: q.iddaa?.[`htft||${k}`]?.[1] ?? null })).sort((a, b) => b.p - a.p) : [];
+  const alt = alts[0];
   const withEv = rows.filter((r) => r.ev != null);
   const good = withEv.filter((r) => r.ev >= 0.02).sort((a, b) => b.ev - a.ev);
   const avgEv = withEv.length ? withEv.reduce((a, r) => a + r.ev, 0) / withEv.length : null;
@@ -70,6 +72,7 @@ export function Ozet({ f }) {
           ))}
         </tbody>
       </table></div>
+      {alt ? <div class="box info"><b>1/1 ve 2/2 dışında en olası İY/MS: {alt.k}</b> — benzer {d.nHt.toLocaleString('tr-TR')} eski maçta %{Math.round(alt.p * 100)} (adil oran {fmtO(1 / alt.p)}{alt.io ? <>, iddaa {fmtO(alt.io)} → {alt.io * alt.p >= 1 ? <b class="up">değerli (+%{Math.round((alt.io * alt.p - 1) * 100)})</b> : <span class="dn">değersiz ({Math.round((alt.io * alt.p - 1) * 100)}%)</span>}</> : ''}). {alts.length > 1 ? <>Sonraki: {alts.slice(1, 3).map((x) => `${x.k} %${Math.round(x.p * 100)}`).join(', ')}. </> : null}<small class="muted">Not: 56 bin maçlık testte ilk yarı eğilimi, gol beklentisi, lig ve takım geçmişi bu sonuçları MS oranlarından daha iyi tahmin etmedi; bu yüzde yalnızca oranlara dayanır.</small></div> : null}
       {d?.sc?.length ? <div class="box info"><b>Benzer {d.n.toLocaleString('tr-TR')} eski maçta en sık skorlar:</b> {d.sc.map(([k, v]) => `${k} (%${Math.round((v / d.n) * 100)})`).join(' · ')}</div> : null}
       <p class="small muted">
         <b>Nasıl okunur:</b> <b>iddaa</b> = Nesine/Bilyoner/Misli’deki oran. <b>Adil</b> = Avrupa’nın gerçek ihtimal tahmini (altında yüzde olarak). <b>Değer</b> = 100 TL oynasan uzun vadede ortalama kaç TL kazanır/kaybeder (yeşil ✓ = iddaa oranı adil orandan yüksek, değerli). <b>Geçmiş</b> = oranları buna benzeyen eski maçlarda bu sonucun çıkma oranı. “Adil oran”, Avrupa’nın en keskin piyasasından ({rows.find((r) => r.ref)?.ref || 'yok'}) bahisçi payı çıkarılarak bulunan orandır. 
