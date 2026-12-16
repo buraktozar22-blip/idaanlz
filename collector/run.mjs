@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { collectSmarkets } from './smarkets.mjs';
 import { collectMatchbook } from './matchbook.mjs';
+import { oneri } from '../shared/suzgec.js';
 import { collectIddaa, collectIddaaResults, compName } from './iddaa.mjs';
 import { collectFixtures, fetchMainSeason, fetchExtra, MAIN_DIVS, EXTRA, HIST_FIELDS, seasonsFrom } from './footballdata.mjs';
 import { explain, sleep } from './http.mjs';
@@ -587,6 +588,16 @@ async function main() {
           const io = q.iddaa?.[`${res.pick.mk}|${res.pick.line ?? ''}|${res.pick.sel}`]?.[1];
           if (io && L[sid].oSrc !== 'iddaa') { L[sid].o = io; L[sid].oSrc = 'iddaa'; L[sid].oT = NOW_ISO; }
         }
+      }
+      // süzgeç önerisi: ilk görüldüğü andaki iddaa oranıyla kaydedilir, sonradan değiştirilmez
+      const sz = oneri(q);
+      entry.sz = sz ? { kind: sz.kind, mk: sz.mk, line: sz.line, sel: sz.sel, io: sz.io, p: sz.p, ev: sz.ev, src: sz.src } : null;
+      if (sz) {
+        const sysId = sz.kind === 'deger' ? 'suzgec' : 'suzgec-aday';
+        const sid = `${r.id}~${sysId}`, mon = month(r.k);
+        const L = (sigLog[mon] ||= rd(`signals/${mon}.json`, {}));
+        if (!L[sid]) L[sid] = { m: r.id, sys: sysId, pick: { mk: sz.mk, line: sz.line === '' ? null : Number(sz.line), sel: sz.sel }, o: sz.io, oSrc: 'iddaa', p: Math.round(sz.p * 1000) / 1000, t: NOW_ISO, k: r.k, h: r.h, a: r.a, lg: r.lg, co: r.co };
+        else L[sid].lastSig = NOW_ISO;
       }
     }
   }
