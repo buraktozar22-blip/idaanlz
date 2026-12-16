@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { collectSmarkets } from './smarkets.mjs';
 import { collectMatchbook } from './matchbook.mjs';
-import { collectIddaa } from './iddaa.mjs';
+import { collectIddaa, collectIddaaResults, compName } from './iddaa.mjs';
 import { collectFixtures, fetchMainSeason, fetchExtra, MAIN_DIVS, EXTRA, HIST_FIELDS, seasonsFrom } from './footballdata.mjs';
 import { explain, sleep } from './http.mjs';
 import { splitSlug, mbSlug, FD_SLUG, normSlug } from './leagues.mjs';
@@ -49,6 +49,20 @@ function setSrc(id, patch) {
 // ------------------------------------------------------------------ Kaynaklar
 const fetched = { sm: null, mb: null, fd: null };
 
+const monthOf = (iso) => iso.slice(0, 7);
+const trDay = (t) => new Date(t + 3 * 36e5).toISOString().slice(0, 10);
+/** sonucu henüz gelmemiş geçmiş sinyal ve arşiv maçlarının günleri (son 6 gün) */
+function pendingSignalDays() {
+  const out = new Set();
+  const mons = new Set([monthOf(NOW_ISO), monthOf(new Date(NOW - 6 * 864e5).toISOString())]);
+  const recent = (k) => { const t = Date.parse(k); return t < NOW - 2 * 36e5 && t > NOW - 6 * 864e5; };
+  for (const mon of mons) {
+    for (const x of Object.values(rd(`signals/${mon}.json`, {}))) if (x.out === undefined && recent(x.k)) out.add(trDay(Date.parse(x.k)));
+    for (const x of rd(`rec/${mon}.json`, [])) if (!x.sc && recent(x.k)) out.add(trDay(Date.parse(x.k)));
+  }
+  return out;
+}
+
 async function runSources() {
   try {
     log('Matchbook...');
@@ -68,6 +82,15 @@ async function runSources() {
     const s = fetched.id.stats;
     setSrc('id', { state: s.events ? 'ok' : 'no_data', matches: s.events, odds: s.selections, requests: s.requests, message: s.events ? '' : 'Bülten yanıt verdi ama futbol maçı yok.' });
   } catch (e) { log('IDDAA HATA', e.message); setSrc('id', { state: e.status === 403 || e.status === 401 ? 'blocked' : 'temp_error', message: explain(e) }); }
+  try {
+    // iddaa sonuçları: bugün, dün ve sonucu eksik maçların günleri (en çok 5 gün, Türkiye tarihi)
+    const days = new Set([trDay(NOW), trDay(NOW - 864e5)]);
+    for (const r of Object.values(state.reg)) if (!r.sc && Date.parse(r.k) < NOW && Date.parse(r.k) > NOW - 5 * 864e5) days.add(trDay(Date.parse(r.k)));
+    for (const s of pendingSignalDays()) days.add(s);
+    log('iddaa sonuçlar...', [...days].join(','));
+    fetched.idr = await collectIddaaResults([...days].sort().reverse().slice(0, 6));
+    setSrc('idr', { state: 'ok', matches: fetched.idr.results.length, requests: fetched.idr.requests, message: '' });
+  } catch (e) { log('IDDAA SONUÇ HATA', e.message); setSrc('idr', { state: e.status === 403 || e.status === 401 ? 'blocked' : 'temp_error', message: explain(e) }); }
   const lastFx = Date.parse(src('fd').lastFixtures || 0);
   if (NOW - lastFx > CFG.fixturesEveryHours * 36e5 || !fs.existsSync(path.join(DIR, 'state/fd_fixtures.json'))) {
     try {
@@ -144,7 +167,7 @@ function loadHistory() {
 function leagueOf0(ev) {
   if (ev.src === 'sm') return { slug: normSlug(ev.compSlug), ...splitSlug(ev.compSlug) };
   if (ev.src === 'mb') { const s = normSlug(mbSlug(ev.compName, ev.countryName)); return { slug: s, ...splitSlug(s), league: ev.compName.replace(new RegExp(`^${ev.countryName}\\s*`), '') || ev.compName }; }
-  if (ev.src === 'id') return { slug: `iddaa-${ev.ci ?? 0}`, countryKey: '', country: 'Diğer (yalnız iddaa bülteninde)', league: `iddaa lig kodu ${ev.ci ?? '?'}` };
+  if (ev.src === 'id') { const c = compName(fetched.idr?.comps?.[ev.ci]); return { slug: `iddaa-${ev.ci ?? 0}`, countryKey: '', country: c?.country || 'Diğer (yalnız iddaa bülteninde)', league: c?.league || `iddaa lig kodu ${ev.ci ?? '?'}` }; }
   return { slug: FD_SLUG[ev.div] || `fd-${ev.div}`, countryKey: '', country: ev.country, league: ev.league };
 }
 // Aynı lig her kaynakta tek adla görünsün: football-data Türkçe adı > ilk görülen ad (kalıcı)
@@ -154,6 +177,7 @@ function leagueOf(ev) {
   lg.slug = normSlug(lg.slug);
   const names = (state.lgNames ||= {});
   const fix = (x) => String(x || '').replace(/\bWomen S\b/g, "Women's").replace(/\b(\d)\.(\S)/g, '$1. $2');
+  if (names[lg.slug]?.league?.startsWith('iddaa lig kodu') && !lg.league.startsWith('iddaa lig kodu')) delete names[lg.slug];
   names[lg.slug] ||= FD_NAMES[lg.slug] || { country: lg.country, league: fix(lg.league) };
   return { ...lg, ...names[lg.slug] };
 }
@@ -241,6 +265,7 @@ function mergeEvents() {
         r.k = ev.kickoff;
       }
       if (s !== 'fd' && s !== 'id' && (r.lg?.startsWith('fd-') || r.lg?.startsWith('iddaa-'))) { r.lg = lg.slug; r.co = lg.country; r.lgName = lg.league; }
+      if (s === 'id' && r.lg === lg.slug && r.lgName !== lg.league && !lg.league.startsWith('iddaa lig kodu')) { r.co = lg.country; r.lgName = lg.league; }
       if (s === 'fd' && r.lg?.startsWith('iddaa-') && !lg.slug.startsWith('fd-')) { r.lg = lg.slug; r.co = lg.country; r.lgName = lg.league; }
       if (s === 'sm' && ev.url) r.url = ev.url;
       if (ev.state === 'live' && r.st !== 'ft') r.st = 'live';
@@ -314,6 +339,41 @@ function scoresFromHistory(files) {
     const row = f.rows.find((x) => x[1] === d && x[3] === fh0 && x[4] === fa0);
     if (row && row[5] != null) { r.sc = { fh: row[5], fa: row[6], hh: row[7], ha: row[8], hc: row[9], ac: row[10], hy: row[11], ay: row[12], hr: row[13], ar: row[14], src: 'football-data.co.uk', t: NOW_ISO }; r.st = 'ft'; }
   }
+}
+
+function iddaaResultFor(r, res) {
+  if (r.ids?.id) { const x = res.bySid.get(String(r.ids.id)); if (x) return x; }
+  let best = null, bs = 0;
+  for (const x of res.list) {
+    if (Math.abs(Date.parse(x.kickoff) - Date.parse(r.k)) > 90 * 60000) continue;
+    const sc = Math.max(matchScore({ kickoff: r.k, home: r.h, away: r.a, cat: r.cat }, x, 90), ...Object.values(r.names || {}).map(([h, a]) => matchScore({ kickoff: r.k, home: h, away: a, cat: r.cat }, x, 90)));
+    if (sc > bs) { bs = sc; best = x; }
+  }
+  return bs >= 0.85 ? best : null;
+}
+const iddaaRes = () => {
+  const list = (fetched.idr?.results || []).map((x) => ({ ...x, cat: undefined }));
+  return { list, bySid: new Map(list.map((x) => [x.sid, x])) };
+};
+function scoresFromIddaa() {
+  // iddaa Canlı Sonuçlar: maç sonu, ilk yarı, korner ve kart; canlı maçlarda anlık skor
+  if (!fetched.idr) return;
+  const res = iddaaRes();
+  let n = 0;
+  for (const r of Object.values(state.reg)) {
+    if (r.sc && r.st === 'ft') continue;
+    const x = iddaaResultFor(r, res);
+    if (!x) continue;
+    if (x.state === 'ft') { r.sc = { ...x.sc, src: 'iddaa', t: NOW_ISO }; r.st = 'ft'; delete r.live; n++; }
+    else if (x.state === 'live' && r.st !== 'ft') { r.st = 'live'; r.live = { ...x.live, t: NOW_ISO }; }
+  }
+  // bültenden düşmüş eski kayıtların lig adlarını da düzelt
+  for (const r of Object.values(state.reg)) {
+    if (!r.lg?.startsWith('iddaa-') || !r.lgName?.startsWith('iddaa lig kodu')) continue;
+    const c = compName(fetched.idr.comps?.[r.lg.slice(6)]);
+    if (c) { r.co = c.country; r.lgName = c.league; }
+  }
+  log(`iddaa sonuç: ${n} maç sonuçlandı`);
 }
 
 function markNoResult() {
@@ -422,6 +482,7 @@ async function main() {
   recordOdds();
   applyScores();
   scoresFromHistory(files);
+  scoresFromIddaa();
   markNoResult();
   for (const r of Object.values(state.reg)) {
     if (!r.lg?.startsWith('fd-') && !r.lg?.startsWith('iddaa-')) r.lg = normSlug(r.lg);
@@ -530,18 +591,39 @@ async function main() {
     }
   }
   // biten maçların sinyallerini sonuçlandır (tahmin değişmez; yalnızca sonuç eklenir)
+  const recCache = {}, recDirty = new Set();
+  if (fetched.idr) {
+    // arşive sonuçsuz düşmüş maçları iddaa sonuçlarıyla tamamla (son 6 gün)
+    const res = iddaaRes();
+    for (const mon of new Set([month(NOW_ISO), month(new Date(NOW - 6 * 864e5).toISOString())])) {
+      const rec = (recCache[mon] ||= rd(`rec/${mon}.json`, []));
+      for (const r of rec) {
+        if (r.sc || Date.parse(r.k) < NOW - 6 * 864e5) continue;
+        const x = iddaaResultFor(r, res);
+        if (x?.state === 'ft') { r.sc = { ...x.sc, src: 'iddaa', t: NOW_ISO }; r.st = 'ft'; recDirty.add(mon); }
+        if (r.lg?.startsWith('iddaa-') && r.lgName?.startsWith('iddaa lig kodu')) { const c = compName(fetched.idr.comps?.[r.lg.slice(6)]); if (c) { r.co = c.country; r.lgName = c.league; recDirty.add(mon); } }
+      }
+    }
+  }
   const mons = new Set([...Object.keys(sigLog), month(new Date(NOW - 3 * 864e5).toISOString()), month(NOW_ISO)]);
   for (const mon of mons) {
     const L = (sigLog[mon] ||= rd(`signals/${mon}.json`, {}));
     for (const s of Object.values(L)) {
       if (s.out !== undefined) continue;
-      const r = state.reg[s.m] || archive[month(s.k)]?.find((x) => x.id === s.m);
+      let r = state.reg[s.m] || archive[month(s.k)]?.find((x) => x.id === s.m);
+      if (!r) {
+        // daha önce arşivlenmiş maç: arşivde sonuç yoksa iddaa sonuçlarından tamamla
+        const rec = (recCache[month(s.k)] ||= rd(`rec/${month(s.k)}.json`, []));
+        r = rec.find((x) => x.id === s.m);
+        if (r && !r.sc && fetched.idr) { const x = iddaaResultFor(r, iddaaRes()); if (x?.state === 'ft') { r.sc = { ...x.sc, src: 'iddaa', t: NOW_ISO }; r.st = 'ft'; recDirty.add(month(s.k)); } }
+      }
       if (r?.sc) { s.res = r.sc; s.out = settle(s.pick.mk, s.pick.sel, s.pick.line, r.sc); s.settledAt = NOW_ISO; }
     }
     wr(`signals/${mon}.json`, L);
   }
+  for (const mon of recDirty) if (!archive[mon]) wr(`rec/${mon}.json`, recCache[mon]);
   for (const [mon, list] of Object.entries(archive)) {
-    const prev = rd(`rec/${mon}.json`, []);
+    const prev = recCache[mon] || rd(`rec/${mon}.json`, []);
     const ids = new Set(list.map((x) => x.id));
     wr(`rec/${mon}.json`, [...prev.filter((x) => !ids.has(x.id)), ...list]);
   }

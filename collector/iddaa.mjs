@@ -53,3 +53,61 @@ export async function collectIddaa({ now = Date.now() } = {}) {
   r.stats.requests = 1;
   return r;
 }
+
+// ---------------------------------------------------------------- Sonuçlar ve lig adları
+// iddaa.com'un "Canlı Sonuçlar" sayfasının kullandığı statisticsv2.iddaa.com/live-results (günlük, tüm sporlar)
+// ve sportsbookv2.iddaa.com/sportsbook/competitions (lig adları). Tur başına birkaç istek.
+export const IDDAA_RESULTS = (date) => `https://statisticsv2.iddaa.com/live-results?sportId=1&date=${date}`;
+export const IDDAA_COMPS = 'https://sportsbookv2.iddaa.com/sportsbook/competitions';
+
+const REGION = (() => { try { return new Intl.DisplayNames(['tr'], { type: 'region' }); } catch { return null; } })();
+/** iddaa lig kaydı -> { country, league } (ör. "İngiltere EFL Kupası" -> İngiltere / EFL Kupası) */
+export function compName(c) {
+  if (!c) return null;
+  const n = String(c.n || c.sn || '').trim();
+  let country = c.cid && c.cid !== 'GB' && REGION ? REGION.of(c.cid) : null;
+  if (!country || !n.startsWith(country)) country = n.split(' ')[0] || country || 'Diğer';
+  const league = n.startsWith(country) ? n.slice(country.length).trim() || n : n;
+  return { country, league };
+}
+
+/** live-results yanıtını sonuç listesine çevirir */
+export function normIddaaResults(json) {
+  const d = json?.data;
+  if (!d || !Array.isArray(d.events)) throw new Error('iddaa sonuç verisi beklenen biçimde değil');
+  const out = [];
+  for (const e of d.events) {
+    const s = d.sc?.[e.eventId];
+    if (!s || !e.homeTeam || !e.awayTeam) continue;
+    const H = s.ht || {}, A = s.at || {};
+    const num = (x) => (Number.isFinite(x) ? x : null);
+    const item = { sid: String(e.eventId), ci: e.ci ?? null, kickoff: new Date(e.eventDate * 1000).toISOString(), home: e.homeTeam, away: e.awayTeam };
+    if (e.phase === 2 && s.s === 6) {
+      item.state = 'ft';
+      item.sc = { fh: num(H.r) ?? num(H.c), fa: num(A.r) ?? num(A.c), hh: num(H.ht), ha: num(A.ht), hc: num(H.co), ac: num(A.co), hy: num(H.yc), ay: num(A.yc), hr: num(H.rc), ar: num(A.rc) };
+      if (item.sc.fh == null || item.sc.fa == null) continue;
+    } else if (e.phase === 1) {
+      item.state = 'live';
+      item.live = { sc: [num(H.c) ?? 0, num(A.c) ?? 0], clock: s.min != null ? `${s.min}'` : null, period: { 2: '1. yarı', 4: 'Devre arası', 3: '2. yarı' }[s.s] || null };
+    } else continue;
+    out.push(item);
+  }
+  return { results: out, comps: d.competitions || {} };
+}
+
+export async function collectIddaaResults(dates) {
+  const results = [], comps = {};
+  let requests = 0;
+  for (const date of dates) {
+    const j = await get(IDDAA_RESULTS(date), { headers: { Referer: 'https://www.iddaa.com/' } });
+    requests++;
+    const r = normIddaaResults(j);
+    results.push(...r.results); Object.assign(comps, r.comps);
+  }
+  try {
+    const c = await get(IDDAA_COMPS, { headers: { Referer: 'https://www.iddaa.com/' } });
+    requests++;
+    for (const x of c?.data || []) if (x.si === '1') comps[x.i] = x;
+  } catch {}
+  return { results, comps, requests };
+}

@@ -43,6 +43,14 @@ export const SOURCES = [
     markets: 'MS, İY, 2Y, ÇŞ, İY ÇŞ, A/Ü, İY A/Ü, ev/dep gol A/Ü, KG, İY KG, İY/MS, tek/çift',
   },
   {
+    id: 'idr', name: 'iddaa.com Canlı Sonuçlar (maç sonuçları ve lig adları)', url: 'https://www.iddaa.com/', auto: true,
+    data: 'Biten maçların maç sonu ve ilk yarı skoru, korner ve kart sayıları; oynanan maçlarda dakika ve skor; iddaa bültenindeki liglerin Türkçe adları. Sinyallerin sonuçlandırılması ve İY/MS kontrolü için kullanılır.',
+    free: 'Ücretsiz', key: 'Gerekmiyor',
+    terms: 'iddaa.com “Canlı Sonuçlar” sayfasının kullandığı statisticsv2.iddaa.com/live-results ve sportsbookv2.iddaa.com/sportsbook/competitions. Üye hesabı kullanılmaz; tur başına gün başına tek istek (en çok 6 gün) + lig listesi.',
+    test: '16.12.2026: istek başarılı (HTTP 200); maç kimlikleri bülten kimlikleriyle aynı, 277 lig adı.',
+    markets: 'Sonuç (MS, İY), korner, kart',
+  },
+  {
     id: 'oddspapi', name: 'OddsPapi', url: 'https://oddspapi.io/', auto: false, state: 'paid',
     data: 'Avrupa şirketleri; iddaa beslemesi “restricted feed”', free: 'Ücretsiz 250 istek/ay; iddaa için ücretli/talep üzerine', key: 'API anahtarı + hesap gerekir',
     terms: 'iddaa beslemesi ücretsiz planda yok; fiyat sitede yazmıyor.', test: 'Anahtar olmadığından veri alınamadı (önceki projede 401 yanıtı doğrulanmıştı).',
