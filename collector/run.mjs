@@ -89,7 +89,9 @@ async function runSources() {
     for (const r of Object.values(state.reg)) if (!r.sc && Date.parse(r.k) < NOW && Date.parse(r.k) > NOW - 5 * 864e5) days.add(trDay(Date.parse(r.k)));
     for (const s of pendingSignalDays()) days.add(s);
     log('iddaa sonuçlar...', [...days].join(','));
-    fetched.idr = await collectIddaaResults([...days].sort().reverse().slice(0, 6));
+    // iddaa en çok 3 gün geriye sonuç veriyor (daha eskisi "InvalidDate")
+    const minDay = trDay(NOW - 3 * 864e5);
+    fetched.idr = await collectIddaaResults([...days].filter((d) => d >= minDay).sort().reverse().slice(0, 5));
     setSrc('idr', { state: 'ok', matches: fetched.idr.results.length, requests: fetched.idr.requests, message: fetched.idr.failed.length ? `Bazı günler alınamadı: ${fetched.idr.failed.join(' | ')}` : '' });
   } catch (e) { log('IDDAA SONUÇ HATA', e.message); setSrc('idr', { state: e.status === 403 || e.status === 401 ? 'blocked' : 'temp_error', message: `${explain(e)} ${e.message}`.slice(0, 400) }); }
   const lastFx = Date.parse(src('fd').lastFixtures || 0);
