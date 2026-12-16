@@ -41,6 +41,8 @@ jobs:
           rounds=6; [ "${{ github.event_name }}" = "schedule" ] || rounds=1
           for r in $(seq 1 $rounds); do
             start=$(date +%s)
+            # turlar arasında yayımlanan kod düzeltmeleri hemen kullanılsın (yalnız toplayıcı kodu)
+            if [ $r -gt 1 ]; then git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- collector shared package.json || true; fi
             node collector/run.mjs data-branch || { echo "Tur $r başarısız"; [ $r -eq 1 ] && exit 1; break; }
             tmp=$(mktemp -d)
             cp -r data-branch/. "$tmp"/
