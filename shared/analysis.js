@@ -140,6 +140,49 @@ function runHtft(sys, ctx, pool, opt, vec, o, when) {
   return { status: 'sig', pick: { mk: 'htft', sel: HTFT[bi], line: null }, reason: `${HTFT[bi]}: takımlarda ${P(sh(dT, HTFT[bi]))}, genelde ${P(sh(dG, HTFT[bi]))}. ${info}`, ...base, edges };
 }
 
+/** MS adil olasılıklarına göre kova (ev %, deplasman %); her kovada tarih sıralı İY/MS ve skor kayıtları */
+function htftBuckets(pool, sp) {
+  const key = `htftB|${sp.histSrc}|${sp.histWhen}|${sp.w}`;
+  if (pool.cache.has(key)) return pool.cache.get(key);
+  const B = new Map();
+  pool.rows.forEach((r, i) => {
+    if (r[HI.hh] == null) return;
+    const c = histCtx(r, pool.lg[i]);
+    const p = fairProbs(['1', 'X', '2'].map((x) => c.odd(sp.histSrc, '1x2', null, x, sp.histWhen)));
+    if (!p) return;
+    const k = `${Math.round(p[0] / sp.w)}|${Math.round(p[2] / sp.w)}`;
+    (B.get(k) || B.set(k, []).get(k)).push([r[HI.d], `${res3(r[HI.hh], r[HI.ha])}/${res3(r[HI.fh], r[HI.fa])}`, `${r[HI.fh]}-${r[HI.fa]}`]);
+  });
+  for (const v of B.values()) v.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  pool.cache.set(key, B);
+  return B;
+}
+const res3 = (a, b) => (a > b ? '1' : a === b ? 'X' : '2');
+
+/**
+ * İY/MS olasılık modeli: MS adil olasılıkları aynı kovadaki (±%1,5) geçmiş maçların 9 İY/MS ve skor dağılımı.
+ * En olası İY/MS'in payı eşiği geçerse işaret. Sızıntı yok: yalnızca hedef tarihten önceki maçlar sayılır.
+ */
+function runHtftModel(sys, ctx, pool, opt, p, when) {
+  const sp = sys.spec, before = opt.before || ctx.date;
+  if (!p) return { status: 'na', reason: 'MS oranı yok' };
+  const B = htftBuckets(pool, sp);
+  const list = B.get(`${Math.round(p[0] / sp.w)}|${Math.round(p[2] / sp.w)}`) || [];
+  const h = {}, sc = {};
+  let n = 0;
+  for (const [d, hf, s] of list) { if (before && d >= before) break; n++; h[hf] = (h[hf] || 0) + 1; sc[s] = (sc[s] || 0) + 1; }
+  if (n < sp.minN) return { status: 'none', reason: `Bu oranlarda yeterli geçmiş maç yok (${n} < ${sp.minN})`, n };
+  const top = Object.entries(h).sort((a, b) => b[1] - a[1]);
+  const tops = Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const P = (x) => `%${Math.round((x / n) * 100)}`;
+  const info = `Oranları buna benzeyen ${n} eski maçta İY/MS: ${top.slice(0, 4).map(([k, v]) => `${k} ${P(v)}`).join(', ')}. En sık skorlar: ${tops.map(([k, v]) => `${k} ${P(v)}`).join(', ')}.`;
+  const share = top[0][1] / n;
+  const io = ctx.kind === 'live' ? ctx.odd('iddaa', 'htft', null, top[0][0], 'close') : null;
+  const val = io ? ` iddaa ${String(io).replace('.', ',')} · adil ${(1 / share).toFixed(2).replace('.', ',')} → ${io * share >= 1 ? 'DEĞERLİ' : `değersiz (${Math.round((io * share - 1) * 100)}%)`}.` : '';
+  if (share < sp.minShare) return { status: 'none', reason: `En olası İY/MS ${top[0][0]} yalnızca ${P(top[0][1])}; eşik %${Math.round(sp.minShare * 100)}. ${info}`, n };
+  return { status: 'sig', pick: { mk: 'htft', sel: top[0][0], line: null }, n, reason: `${top[0][0]} tahmini tutma ${P(top[0][1])}.${val} ${info}`, when };
+}
+
 /** Benzerlik sistemi: hedef bağlamı (canlı veya geçmiş) için işaret üretir */
 export function runSimilar(sys, ctx, pool, opt = {}) {
   const sp = sys.spec;
@@ -149,6 +192,7 @@ export function runSimilar(sys, ctx, pool, opt = {}) {
   if (o.some((x) => !(x > 1))) return { status: 'na', reason: `${src === 'avg' ? 'Piyasa ortalaması' : 'Borsa'} MS oranı yok` };
   const vec = sp.mode === 'prob' ? fairProbs(o) : o;
   if (sp.target === 'htft') return runHtft(sys, ctx, pool, opt, vec, o, when);
+  if (sp.target === 'htftmodel') return runHtftModel(sys, ctx, pool, opt, fairProbs(o), when);
   let homeTeam = null;
   if (sp.sameTeam) homeTeam = ctx.home;
   if (sp.sameTeam && ctx.kind === 'live' && (teamCategory(ctx.home) !== 'M' || ctx.match?.cat && ctx.match.cat !== 'M')) return { status: 'na', reason: 'Geçmiş veride yalnızca erkek A takımları var (kadın, genç ve B takımları yok)' };

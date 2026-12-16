@@ -516,9 +516,16 @@ async function main() {
         const L = (sigLog[mon] ||= rd(`signals/${mon}.json`, {}));
         if (!L[sid]) {
           const srcO = sys.kind === 'similar' ? sys.spec.curSrc : sys.pickSrc || 'avg';
-          const po = q[srcO]?.[`${res.pick.mk}|${res.pick.line ?? ''}|${res.pick.sel}`]?.[1] ?? null;
-          L[sid] = { m: r.id, sys: sys.id, pick: res.pick, o: po, oSrc: srcO, t: NOW_ISO, k: r.k, h: r.h, a: r.a, lg: r.lg, co: r.co, n: res.n ?? null };
-        } else L[sid].lastSig = NOW_ISO;
+          const pk = `${res.pick.mk}|${res.pick.line ?? ''}|${res.pick.sel}`;
+          const io = q.iddaa?.[pk]?.[1] ?? null;
+          // iddaa oranı varsa o kaydedilir (oynanabilir oran); yoksa sistemin kendi kaynağı
+          const po = io ?? q[srcO]?.[pk]?.[1] ?? null;
+          L[sid] = { m: r.id, sys: sys.id, pick: res.pick, o: po, oSrc: io ? 'iddaa' : srcO, t: NOW_ISO, k: r.k, h: r.h, a: r.a, lg: r.lg, co: r.co, n: res.n ?? null };
+        } else {
+          L[sid].lastSig = NOW_ISO;
+          const io = q.iddaa?.[`${res.pick.mk}|${res.pick.line ?? ''}|${res.pick.sel}`]?.[1];
+          if (io && L[sid].oSrc !== 'iddaa') { L[sid].o = io; L[sid].oSrc = 'iddaa'; L[sid].oT = NOW_ISO; }
+        }
       }
     }
   }
