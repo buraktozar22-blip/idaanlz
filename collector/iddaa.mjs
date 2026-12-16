@@ -66,7 +66,7 @@ export function compName(c) {
   if (!c) return null;
   const n = String(c.n || c.sn || '').trim();
   let country = null;
-  try { if (/^[A-Z]{2}$/.test(c.cid || '') && c.cid !== 'GB' && REGION) country = REGION.of(c.cid); } catch {}
+  try { if (c.cid === 'EU') country = 'Avrupa'; else if (/^[A-Z]{2}$/.test(c.cid || '') && c.cid !== 'GB' && REGION) country = REGION.of(c.cid); } catch {}
   if (c.cid === 'GB') country = ['Kuzey İrlanda', 'İngiltere', 'İskoçya', 'Galler'].find((x) => n.startsWith(x)) || null;
   if (!country || !n.startsWith(country)) return { country: country || 'Uluslararası / diğer', league: n };
   const league = n.startsWith(country) ? n.slice(country.length).trim() || n : n;
