@@ -168,7 +168,7 @@ function loadHistory() {
 function leagueOf0(ev) {
   if (ev.src === 'sm') return { slug: normSlug(ev.compSlug), ...splitSlug(ev.compSlug) };
   if (ev.src === 'mb') { const s = normSlug(mbSlug(ev.compName, ev.countryName)); return { slug: s, ...splitSlug(s), league: ev.compName.replace(new RegExp(`^${ev.countryName}\\s*`), '') || ev.compName }; }
-  if (ev.src === 'id') { const c = compName(fetched.idr?.comps?.[ev.ci]); return { slug: `iddaa-${ev.ci ?? 0}`, countryKey: '', country: c?.country || 'Diğer (yalnız iddaa bülteninde)', league: c?.league || `iddaa lig kodu ${ev.ci ?? '?'}` }; }
+  if (ev.src === 'id') { let c = null; try { c = compName(fetched.idr?.comps?.[ev.ci]); } catch {} return { slug: `iddaa-${ev.ci ?? 0}`, countryKey: '', country: c?.country || 'Diğer (yalnız iddaa bülteninde)', league: c?.league || `iddaa lig kodu ${ev.ci ?? '?'}` }; }
   return { slug: FD_SLUG[ev.div] || `fd-${ev.div}`, countryKey: '', country: ev.country, league: ev.league };
 }
 // Aynı lig her kaynakta tek adla görünsün: football-data Türkçe adı > ilk görülen ad (kalıcı)
@@ -483,7 +483,7 @@ async function main() {
   recordOdds();
   applyScores();
   scoresFromHistory(files);
-  scoresFromIddaa();
+  try { scoresFromIddaa(); } catch (e) { log('iddaa sonuç uygulama hatası', e.stack); }
   markNoResult();
   for (const r of Object.values(state.reg)) {
     if (!r.lg?.startsWith('fd-') && !r.lg?.startsWith('iddaa-')) r.lg = normSlug(r.lg);

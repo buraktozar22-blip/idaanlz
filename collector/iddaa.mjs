@@ -65,8 +65,10 @@ const REGION = (() => { try { return new Intl.DisplayNames(['tr'], { type: 'regi
 export function compName(c) {
   if (!c) return null;
   const n = String(c.n || c.sn || '').trim();
-  let country = c.cid && c.cid !== 'GB' && REGION ? REGION.of(c.cid) : null;
-  if (!country || !n.startsWith(country)) country = n.split(' ')[0] || country || 'Diğer';
+  let country = null;
+  try { if (/^[A-Z]{2}$/.test(c.cid || '') && c.cid !== 'GB' && REGION) country = REGION.of(c.cid); } catch {}
+  if (c.cid === 'GB') country = ['Kuzey İrlanda', 'İngiltere', 'İskoçya', 'Galler'].find((x) => n.startsWith(x)) || null;
+  if (!country || !n.startsWith(country)) return { country: country || 'Uluslararası / diğer', league: n };
   const league = n.startsWith(country) ? n.slice(country.length).trim() || n : n;
   return { country, league };
 }
