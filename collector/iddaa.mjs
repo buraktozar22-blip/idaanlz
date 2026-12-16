@@ -69,7 +69,8 @@ export function compName(c) {
   try { if (c.cid === 'EU') country = 'Avrupa'; else if (/^[A-Z]{2}$/.test(c.cid || '') && c.cid !== 'GB' && REGION) country = REGION.of(c.cid); } catch {}
   if (c.cid === 'GB') country = ['Kuzey İrlanda', 'İngiltere', 'İskoçya', 'Galler'].find((x) => n.startsWith(x)) || null;
   if (!country || !n.startsWith(country)) return { country: country || 'Uluslararası / diğer', league: n };
-  const league = n.startsWith(country) ? n.slice(country.length).trim() || n : n;
+  let league = n.startsWith(country) ? n.slice(country.length).trim() || n : n;
+  if (!league.includes(' ') && /^(Ligi|Kupası|Lig|Süper|Kupa)$/i.test(league)) league = n; // "Avrupa Ligi" gibi adlar bölünmesin
   return { country, league };
 }
 
