@@ -489,6 +489,7 @@ async function main() {
   markNoResult();
   for (const r of Object.values(state.reg)) {
     if (!r.lg?.startsWith('fd-') && !r.lg?.startsWith('iddaa-')) r.lg = normSlug(r.lg);
+    if (state.lgNames?.[r.lg]?.league?.startsWith('iddaa lig kodu') && r.lgName && !r.lgName.startsWith('iddaa lig kodu')) state.lgNames[r.lg] = { country: r.co, league: r.lgName };
     const n = (state.lgNames ||= {})[r.lg] ||= FD_NAMES[r.lg] || (r.lg?.startsWith('fd-') || r.lg?.startsWith('iddaa-') ? { country: r.co, league: r.lgName } : { ...splitSlug(r.lg), league: r.lgName });
     r.co = n.country; r.lgName = n.league;
   }
