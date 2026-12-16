@@ -90,8 +90,8 @@ async function runSources() {
     for (const s of pendingSignalDays()) days.add(s);
     log('iddaa sonuçlar...', [...days].join(','));
     fetched.idr = await collectIddaaResults([...days].sort().reverse().slice(0, 6));
-    setSrc('idr', { state: 'ok', matches: fetched.idr.results.length, requests: fetched.idr.requests, message: '' });
-  } catch (e) { log('IDDAA SONUÇ HATA', e.message); setSrc('idr', { state: e.status === 403 || e.status === 401 ? 'blocked' : 'temp_error', message: explain(e) }); }
+    setSrc('idr', { state: 'ok', matches: fetched.idr.results.length, requests: fetched.idr.requests, message: fetched.idr.failed.length ? `Bazı günler alınamadı: ${fetched.idr.failed.join(' | ')}` : '' });
+  } catch (e) { log('IDDAA SONUÇ HATA', e.message); setSrc('idr', { state: e.status === 403 || e.status === 401 ? 'blocked' : 'temp_error', message: `${explain(e)} ${e.message}`.slice(0, 400) }); }
   const lastFx = Date.parse(src('fd').lastFixtures || 0);
   if (NOW - lastFx > CFG.fixturesEveryHours * 36e5 || !fs.existsSync(path.join(DIR, 'state/fd_fixtures.json'))) {
     try {

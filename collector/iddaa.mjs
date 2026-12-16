@@ -98,16 +98,20 @@ export function normIddaaResults(json) {
 export async function collectIddaaResults(dates) {
   const results = [], comps = {};
   let requests = 0;
+  const failed = [];
   for (const date of dates) {
-    const j = await get(IDDAA_RESULTS(date), { headers: { Referer: 'https://www.iddaa.com/' } });
     requests++;
-    const r = normIddaaResults(j);
-    results.push(...r.results); Object.assign(comps, r.comps);
+    try {
+      const j = await get(IDDAA_RESULTS(date), { tries: 2, headers: { Referer: 'https://www.iddaa.com/', Origin: 'https://www.iddaa.com' } });
+      const r = normIddaaResults(j);
+      results.push(...r.results); Object.assign(comps, r.comps);
+    } catch (e) { failed.push(`${date}: ${e.status || ''} ${String(e.body || e.message).slice(0, 80)}`); }
   }
+  if (failed.length === dates.length) { const e = new Error(`iddaa sonuç istekleri başarısız: ${failed.join(' | ')}`); e.status = 400; throw e; }
   try {
     const c = await get(IDDAA_COMPS, { headers: { Referer: 'https://www.iddaa.com/' } });
     requests++;
     for (const x of c?.data || []) if (x.si === '1') comps[x.i] = x;
   } catch {}
-  return { results, comps, requests };
+  return { results, comps, requests, failed };
 }
