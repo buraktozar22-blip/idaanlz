@@ -58,14 +58,14 @@ function Karne({ months }) {
   const st = useAsync(() => Promise.all(months.map((m) => loadSignals(m).catch(() => ({})))), [months.join()]);
   if (!months.length) return <Note kind="warn">Henüz kayıtlı işaret yok.</Note>;
   if (st.loading) return <Loading />;
-  const names = { ...Object.fromEntries(allSystems().map((x) => [x.id, x.name])), suzgec: SZ_NAME, 'suzgec-aday': SZA_NAME };
+  const names = { ...Object.fromEntries(allSystems().map((x) => [x.id, x.name])), suzgec: SZ_NAME, 'suzgec-aday': SZA_NAME, 'dis-dh-iyms': 'Eski İY/MS takım sistemi (16.12’de kaldırıldı)' };
   const by = {};
   for (const L of st.data || []) for (const x of Object.values(L)) {
-    const k = (by[x.sys] ||= { id: x.sys, n: 0, done: 0, w: 0, v: 0, pl: 0, so: 0, no: 0, wait: 0 });
+    const k = (by[x.sys] ||= { id: x.sys, n: 0, done: 0, w: 0, v: 0, pl: 0, so: 0, no: 0, wait: 0, vr: 0 });
     k.n++;
     if (!x.out) { if (x.res === undefined) k.wait++; continue; }
     k.done++; if (x.out.w === 1) k.w++; if (x.out.v === 1) k.v++;
-    if (x.o) { k.no++; k.so += x.o; k.pl += x.out.w * (x.o - 1) - (1 - x.out.w - x.out.v); }
+    if (x.o) { k.no++; k.so += x.o; k.vr += x.o - 1; k.pl += x.out.w * (x.o - 1) - (1 - x.out.w - x.out.v); }
   }
   const rows = Object.values(by).sort((a, b) => ((b.id.startsWith('suzgec') ? 1 : 0) - (a.id.startsWith('suzgec') ? 1 : 0) || b.done - a.done));
   const p = (x) => `%${Math.round(x * 100)}`;
@@ -80,9 +80,10 @@ function Karne({ months }) {
             <td>{k.done}</td>
             <td>{k.done ? <b>{p(k.w / k.done)}</b> : '—'}</td>
             <td>{k.no ? fmtO(k.so / k.no) : '—'}</td>
-            <td>{k.no ? <b class={k.pl >= 0 ? 'up' : 'dn'}>{k.pl >= 0 ? '+' : '−'}{Math.abs(Math.round((k.pl / k.no) * 100))} TL</b> : '—'}</td>
+            <td>{k.no ? <><b class={k.pl >= 0 ? 'up' : 'dn'}>{k.pl >= 0 ? '+' : '−'}{Math.abs(Math.round((k.pl / k.no) * 100))} TL</b><br /><small class="muted">şans payı ±{Math.round(2 * Math.sqrt(k.vr / k.no / k.no) * 100)}</small></> : '—'}</td>
           </tr>))}</tbody>
       </table></div>
+      <Note kind="info"><b>Şans payı nasıl okunur:</b> “+8 TL, şans payı ±20” demek, sistem aslında hiçbir şey bilmese de sırf şansla −12 ile +28 arası bir sonuç görülebilir demektir. Sonuç bu aralığın içindeyse sistemin gerçekten işe yaradığı (veya yaramadığı) henüz söylenemez. Bir sistem ancak yüzlerce işaretten sonra bu aralığın dışında kalıcı artıda kalırsa ciddiye alınır.</Note>
       <Note kind="warn">50’den az sonuçlanmış işareti olan satırlar şans eseri iyi veya kötü görünebilir; karar için en az birkaç yüz işaret gerekir. Süzgeç ilk kez 16.12.2026’da kaydedilmeye başladı.</Note>
     </div>
   );
@@ -101,7 +102,7 @@ function SignalLog({ months, sysId }) {
   const w = done.filter((x) => x.out.w === 1).length, v = done.filter((x) => x.out.v === 1).length;
   const withO = done.filter((x) => x.o);
   const pl = withO.reduce((a, x) => a + (x.out.w * (x.o - 1) - (1 - x.out.w - x.out.v)), 0);
-  const names = { ...Object.fromEntries(allSystems().map((s) => [s.id, s.name])), suzgec: SZ_NAME, 'suzgec-aday': SZA_NAME };
+  const names = { ...Object.fromEntries(allSystems().map((s) => [s.id, s.name])), suzgec: SZ_NAME, 'suzgec-aday': SZA_NAME, 'dis-dh-iyms': 'Eski İY/MS takım sistemi (16.12’de kaldırıldı)' };
   return (
     <div>
       <div class="chips">{months.map((m) => <button class={m === mon ? 'on' : ''} onClick={() => setMon(m)}>{m}</button>)}</div>
