@@ -39,7 +39,7 @@ export const SOURCES = [
     data: 'Resmî iddaa programı ve oranları: MS, İY, 2Y, çifte şans (MS/İY), alt/üst 0,5–4,5, İY alt/üst, takım golleri, KG, İY KG, İY/MS, tek/çift. Nesine, Bilyoner, Misli vb. tüm bayilerde aynı oranlar.',
     free: 'Ücretsiz', key: 'Gerekmiyor',
     terms: 'www.iddaa.com/robots.txt claude-code dahil yapay zekâ ajanlarına “Allow: /” diyor; oranları veren sportsbookv2.iddaa.com’da robots.txt yok. Not: iddaa.com Üyelik Sözleşmesi md. 3.26 üyeler için robotla içerik toplamayı yasaklıyor; toplayıcı üye hesabı kullanmaz. Tur başına tek istek (~30 dk’da bir).',
-    test: '14.12.2026: istek başarılı (HTTP 200), 214 futbol maçı, 5.633 oran. Nesine’de görünen oran = bültendeki “wodd” alanı (kayıtlı Nesine bülteniyle 8/8 piyasa birebir aynı).',
+    test: '14.12.2026: istek başarılı (HTTP 200), 214 futbol maçı, 5.633 oran. Nesine’de görünen oran = bültendeki “wodd” alanı (kayıtlı Nesine bülteniyle 8/8 piyasa birebir aynı). 17.12.2026: iddaa.com sitesinin kendi programında görünen oran = “odd” alanı (FC Andorra–Tenerife MS 1,65 / 3,05 / 3,51; Nesine 1,61 / 2,98 / 3,42). Uygulama ikisini ayrı kaydeder.',
     markets: 'MS, İY, 2Y, ÇŞ, İY ÇŞ, A/Ü, İY A/Ü, ev/dep gol A/Ü, KG, İY KG, İY/MS, tek/çift',
   },
   {

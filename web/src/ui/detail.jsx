@@ -17,7 +17,7 @@ const SEL_ORDER = (mk, a, b) => {
   return a.localeCompare(b, 'tr');
 };
 const BK_SHORT = { 'Piyasa ortalaması': 'Ort.', 'En yüksek (piyasa)': 'En yük.', 'Betfair Exchange': 'Betfair', 'Paddy Power': 'PaddyP' };
-const colName = (src, bk) => (src === 'fd' ? BK_SHORT[bk] || bk : src === 'id' ? 'iddaa (resmî)' : bk);
+const colName = (src, bk) => (src === 'fd' ? BK_SHORT[bk] || bk : src === 'id' ? (bk === 'iddaa.com' ? 'iddaa.com sitesi' : 'iddaa (Nesine/bayi)') : bk);
 
 /** f.odds -> { mk: { line: { sel: { col: {o, first, live, t, n, liq} } } } } */
 function structure(f) {

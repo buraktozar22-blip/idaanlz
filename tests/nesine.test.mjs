@@ -36,8 +36,10 @@ test('iddaa bülteni: wodd kullanılır, kapalı oran atılır, futbol dışı a
   ] } };
   const r = normIddaa(json, { now: 1796900000000 });
   assert.equal(r.events.length, 1);
-  const o = Object.fromEntries(r.odds.map((x) => [`${x.mk}|${x.line ?? ''}|${x.sel}`, x.o]));
+  const o = Object.fromEntries(r.odds.filter((x) => !x.bk).map((x) => [`${x.mk}|${x.line ?? ''}|${x.sel}`, x.o]));
+  const k = Object.fromEntries(r.odds.filter((x) => x.bk === 'iddaa.com').map((x) => [`${x.mk}|${x.line ?? ''}|${x.sel}`, x.o]));
   assert.equal(o['1x2||1'], 1.27);
+  assert.equal(k['1x2||1'], 1.3); // iddaa.com sitesinin kendi oranı ayrı tutulur
   assert.equal(o['ou|2.5|U'], 3.02);
   assert.equal(o['ou|1.5|O'], undefined);
   assert.equal(r.events[0].kickoff, '2026-12-10T20:00:00.000Z');

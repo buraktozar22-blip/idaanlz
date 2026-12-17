@@ -52,14 +52,15 @@ export function Ozet({ f }) {
 
   const upcoming = f.st === 'upcoming' && Date.parse(f.k) > Date.now();
   const sz = oneri(q);
+  const oyna = (x) => (x.ik ? `iddaa.com ${fmtO(x.ik)} · Nesine ${fmtO(x.nes)}` : `iddaa ${fmtO(x.io)}`);
   const nm = (x) => selName(x.mk, x.sel, x.line === '' ? null : +x.line);
   return (
     <div class="ozet">
       <h3>Özet</h3>
       {hasI && hasRef ? <div class={`box ${sz?.kind === 'deger' ? 'ok' : sz ? 'info' : 'warn'} suzgec`}>
         <b>Tek öneri (süzgeç){upcoming ? '' : ' — maç başladı/bitti, son çekilen oranlarla'}: </b>
-        {sz?.kind === 'deger' ? <>🎯 <b>{nm(sz)}</b> — iddaa <b>{fmtO(sz.io)}</b>, tutma ihtimali <b>%{Math.round(sz.p * 100)}</b>. <b class="up">Değerli</b>: iddaa oranı Avrupa’nın adil oranından ({fmtO(sz.fair)}) yüksek, +%{Math.round(sz.ev * 100)}. Bu maçta oynanacak tek tercih budur.<br /><small class="muted">Bu kural geçmişte {SUZGEC_TEST.n} öneride %{Math.round(SUZGEC_TEST.hit * 100)} tuttu, ortalama oran {fmtO(SUZGEC_TEST.odds)}, uzun vadede küçük artı. Böyle değerli oran iddaa’da nadirdir.</small></>
-          : sz ? <>👉 <b>{nm(sz)}</b> — iddaa <b>{fmtO(sz.io)}</b>, tutma ihtimali <b>%{Math.round(sz.p * 100)}</b> (adil oran {fmtO(sz.fair)}). Bu maçta tutma ihtimali en az %40 ve oranı en az 1,50 olan tercihler içinde iddaa’nın en az pay kestiği budur. <b>Değerli değil</b>: iddaa adil orandan %{Math.round(-sz.ev * 100)} eksik veriyor.<br /><small class="muted">Bu kural geçmişte {ADAY_TEST.n.toLocaleString('tr-TR')} öneride %{Math.round(ADAY_TEST.hit * 100)} tuttu (ortalama oran {fmtO(ADAY_TEST.odds)}); her 2 öneriden yaklaşık 1’i yatar. iddaa’nın payı yüzünden uzun vadede kayıptır.</small></>
+        {sz?.kind === 'deger' ? <>🎯 <b>{nm(sz)}</b> — <b>{oyna(sz)}</b>, tutma ihtimali <b>%{Math.round(sz.p * 100)}</b>. <b class="up">Değerli</b>: iddaa oranı Avrupa’nın adil oranından ({fmtO(sz.fair)}) yüksek, +%{Math.round(sz.ev * 100)}. Bu maçta oynanacak tek tercih budur.<br /><small class="muted">Bu kural geçmişte {SUZGEC_TEST.n} öneride %{Math.round(SUZGEC_TEST.hit * 100)} tuttu, ortalama oran {fmtO(SUZGEC_TEST.odds)}, uzun vadede küçük artı. Böyle değerli oran iddaa’da nadirdir.</small></>
+          : sz ? <>👉 <b>{nm(sz)}</b> — <b>{oyna(sz)}</b>, tutma ihtimali <b>%{Math.round(sz.p * 100)}</b> (adil oran {fmtO(sz.fair)}). Bu maçta tutma ihtimali en az %40 ve oranı en az 1,50 olan tercihler içinde iddaa’nın en az pay kestiği budur. <b>Değerli değil</b>: iddaa adil orandan %{Math.round(-sz.ev * 100)} eksik veriyor.<br /><small class="muted">Bu kural geçmişte {ADAY_TEST.n.toLocaleString('tr-TR')} öneride %{Math.round(ADAY_TEST.hit * 100)} tuttu (ortalama oran {fmtO(ADAY_TEST.odds)}); her 2 öneriden yaklaşık 1’i yatar. iddaa’nın payı yüzünden uzun vadede kayıptır.</small></>
           : <>⛔ <b>Pas.</b> Bu maçta tutma ihtimali %40’ın üstünde ve iddaa oranı 1,50 ve üstü olan tercih yok.</>}
         <br /><small class="muted">Diğer modların sonuçları aşağıda bilgi içindir; hepsini birden oynamak hatayı çoğaltır. Canlı karne Sistemler sayfasında.</small>
       </div> : null}

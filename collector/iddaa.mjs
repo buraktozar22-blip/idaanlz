@@ -36,6 +36,9 @@ export function normIddaa(json, { now = Date.now(), fetchedAt = new Date(now).to
         const v = +(o.wodd ?? o.odd);
         if (!(v > 1.01)) return; // 1,00 = kapalı seçim
         odds.push({ eid: sid, mk, line, sel: sels[i], o: v, live: false, t: fetchedAt, mbs: m.mbc ?? e.mbc ?? null });
+        // "odd": iddaa.com'un kendi sitesinde/uygulamasında gösterilen oran (Kral Oran; bayi oranından genelde ~%2–7 yüksek)
+        const k = +o.odd;
+        if (k > 1.01 && k !== v) odds.push({ eid: sid, bk: 'iddaa.com', mk, line, sel: sels[i], o: k, live: false, t: fetchedAt });
       });
     }
   }

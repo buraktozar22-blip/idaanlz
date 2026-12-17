@@ -40,8 +40,11 @@ export function candidates(q) {
   const out = [];
   if (!q?.iddaa) return out;
   const add = (mk, line, sel, p, src) => {
-    const io = q.iddaa[`${mk}|${line}|${sel}`]?.[1];
-    if (io > 1 && p > 0) out.push({ mk, line, sel, io, p, fair: 1 / p, ev: io * p - 1, src });
+    const nes = q.iddaa[`${mk}|${line}|${sel}`]?.[1];
+    const ik = q.iddk?.[`${mk}|${line}|${sel}`]?.[1] ?? null; // iddaa.com sitesinin kendi (Kral) oranı
+    if (!(nes > 1) || !(p > 0)) return;
+    const io = ik > nes ? ik : nes; // oynanabilecek en yüksek resmî oran
+    out.push({ mk, line, sel, io, nes, ik, where: ik > nes ? 'iddaa.com' : 'Nesine/bayi', p, fair: 1 / p, ev: io * p - 1, evNes: nes * p - 1, src });
   };
   for (const g of GROUPS) {
     const r = refProb(q, g);

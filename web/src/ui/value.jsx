@@ -57,7 +57,7 @@ export function BestOdds({ matches }) {
             <tr onClick={() => (location.hash = `#/m/${r.m.id}`)}>
               <td><a href={`#/m/${r.m.id}`}>{r.m.h} – {r.m.a}</a><br /><small class="muted">{by !== 'ev' ? trTime(r.m.k) : trDateTime(r.m.k)}</small></td>
               <td>{selName(r.mk, r.sel, r.line === '' ? null : +r.line)}</td>
-              <td><b>{fmtO(r.io)}</b></td>
+              <td><b>{fmtO(r.io)}</b>{r.ik && r.nes ? <><br /><small class="muted">{r.where === 'iddaa.com' ? `Nesine ${fmtO(r.nes)}` : 'Nesine'}</small></> : null}</td>
               <td>{fmtO(r.fair)}</td>
               {by === 'sz' ? <td>%{Math.round(r.p * 100)}<br /><small class={r.kind === 'deger' ? 'up' : 'dn'}>{r.kind === 'deger' ? '✓ ' : ''}{pc(r.ev)}</small></td> : <td class={r.ev >= 0 ? 'up' : 'dn'}>{pc(r.ev)}</td>}
             </tr>,

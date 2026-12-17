@@ -305,7 +305,7 @@ function recordOdds() {
   let n = 0;
   for (const o of fetched.sm?.odds || []) { const id = m[`sm:${o.eid}`]; if (id) { addOdds(id, 'sm', 'Smarkets', o); n++; } }
   for (const o of fetched.mb?.odds || []) { const id = m[`mb:${o.eid}`]; if (id) { addOdds(id, 'mb', 'Matchbook', o); n++; } }
-  for (const o of fetched.id?.odds || []) { const id = m[`id:${o.eid}`]; if (id) { addOdds(id, 'id', 'iddaa', o); n++; } }
+  for (const o of fetched.id?.odds || []) { const id = m[`id:${o.eid}`]; if (id) { addOdds(id, 'id', o.bk || 'iddaa', o); n++; } }
   if (fetched.fd && !fetched.fd.cached) for (const ev of fetched.fd.events) { const id = m[`fd:${ev.sid}`]; if (id) for (const o of ev.odds) { addOdds(id, 'fd', o.bk, o); n++; } }
   log(`Oran kaydı: ${n}`);
 }
@@ -404,7 +404,7 @@ function buildQ(f) {
     const k = `${p.mk}|${p.line ?? ''}|${p.sel}`;
     const fl = [pre[0][1], pre[pre.length - 1][1]];
     if (p.src === 'fd') { const s = BK2SRC[p.bk]; if (s) (q[s] ||= {})[k] = fl; }
-    else if (p.src === 'id') (q.iddaa ||= {})[k] = fl;
+    else if (p.src === 'id') (q[p.bk === 'iddaa.com' ? 'iddk' : 'iddaa'] ||= {})[k] = fl;
     else if ((f.liq[key] ?? 0) >= 5 || p.mk === '1x2') ((exch[p.src] ||= {})[k] = fl);
   }
   // Borsa MS üçlüsü tutarsızsa (toplam ima olasılığı %108 üstü / %97 altı = işlem yok denecek kadar ince piyasa) özetlere alınmaz
@@ -594,12 +594,12 @@ async function main() {
       }
       // süzgeç önerisi: ilk görüldüğü andaki iddaa oranıyla kaydedilir, sonradan değiştirilmez
       const sz = oneri(q);
-      entry.sz = sz ? { kind: sz.kind, mk: sz.mk, line: sz.line, sel: sz.sel, io: sz.io, p: sz.p, ev: sz.ev, src: sz.src } : null;
+      entry.sz = sz ? { kind: sz.kind, mk: sz.mk, line: sz.line, sel: sz.sel, io: sz.io, nes: sz.nes, ik: sz.ik, p: sz.p, ev: sz.ev, src: sz.src } : null;
       if (sz) {
         const sysId = sz.kind === 'deger' ? 'suzgec' : 'suzgec-aday';
         const sid = `${r.id}~${sysId}`, mon = month(r.k);
         const L = (sigLog[mon] ||= rd(`signals/${mon}.json`, {}));
-        if (!L[sid]) L[sid] = { m: r.id, sys: sysId, pick: { mk: sz.mk, line: sz.line === '' ? null : Number(sz.line), sel: sz.sel }, o: sz.io, oSrc: 'iddaa', p: Math.round(sz.p * 1000) / 1000, t: NOW_ISO, k: r.k, h: r.h, a: r.a, lg: r.lg, co: r.co };
+        if (!L[sid]) L[sid] = { m: r.id, sys: sysId, pick: { mk: sz.mk, line: sz.line === '' ? null : Number(sz.line), sel: sz.sel }, o: sz.io, oSrc: sz.where === 'iddaa.com' ? 'iddaa.com' : 'iddaa', oNes: sz.nes, p: Math.round(sz.p * 1000) / 1000, t: NOW_ISO, k: r.k, h: r.h, a: r.a, lg: r.lg, co: r.co };
         else L[sid].lastSig = NOW_ISO;
       }
     }
