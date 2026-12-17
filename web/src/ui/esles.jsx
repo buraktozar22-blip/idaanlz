@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { agLabel, ESLES_TEST } from '../../../shared/esles.js';
 import { trDate, trTime } from '../../../shared/util.js';
 import { fmtO } from './common.jsx';
+import { dayLabel } from './value.jsx';
 
 const odd = (x) => (x.io ? <b>{fmtO(Math.max(x.io, x.ik || 0))}</b> : <small class="muted">iddaa’da yok</small>);
 const curTxt = (es) => Object.entries(es.cur || {}).map(([k, v]) => `${k} ${fmtO(v)}`).join(' · ');
@@ -29,10 +30,10 @@ export function EslesList({ matches }) {
       <div class="tbl-wrap"><table class="tbl best-tbl">
         <thead><tr><th>Maç</th><th>Eşleşen eski maçların hepsinde</th></tr></thead>
         <tbody>{L.slice(0, n).map((m, i, a) => [
-          i === 0 || trDate(a[i - 1].k) !== trDate(m.k) ? <tr class="dayrow"><td colSpan={2}><b>{trDate(m.k)}</b></td></tr> : null,
+          i === 0 || trDate(a[i - 1].k) !== trDate(m.k) ? <tr class="dayrow"><td colSpan={2}><b>{dayLabel(m.k)}</b></td></tr> : null,
           <tr onClick={() => (location.hash = `#/m/${m.id}`)}>
             <td><a href={`#/m/${m.id}`}>{m.h} – {m.a}</a><br /><small class="muted">{trTime(m.k)} · {m.es.n} eşleşen maç ({m.es.lv.join(', ')})</small></td>
-            <td>{m.es.ag.map((x) => <span class="agchip">{agLabel(x)} {odd(x)}</span>)}</td>
+            <td>{[...m.es.ag].sort((a, b) => !!b.io - !!a.io).map((x) => <span class="agchip">{agLabel(x)} {odd(x)}</span>)}</td>
           </tr>,
         ])}</tbody>
       </table></div>

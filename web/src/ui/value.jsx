@@ -15,7 +15,7 @@ export function valueList(matches, now = Date.now()) {
   return out.sort((a, b) => b.ev - a.ev);
 }
 
-function dayLabel(k) {
+export function dayLabel(k) {
   const d = trDate(k), t = trDate(new Date().toISOString()), y = trDate(new Date(Date.now() + 864e5).toISOString());
   const w = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Istanbul' }).format(new Date(k));
   return d === t ? `Bugün · ${w}` : d === y ? `Yarın · ${w}` : w;
