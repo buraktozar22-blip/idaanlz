@@ -5,6 +5,7 @@ import path from 'node:path';
 import { collectSmarkets } from './smarkets.mjs';
 import { collectMatchbook } from './matchbook.mjs';
 import { oneri } from '../shared/suzgec.js';
+import { esles, currentOdds, histMargins } from '../shared/esles.js';
 import { collectIddaa, collectIddaaResults, compName } from './iddaa.mjs';
 import { collectFixtures, fetchMainSeason, fetchExtra, MAIN_DIVS, EXTRA, HIST_FIELDS, seasonsFrom } from './footballdata.mjs';
 import { explain, sleep } from './http.mjs';
@@ -497,6 +498,9 @@ async function main() {
   // Sistem havuzu
   const pool = files.length ? makePool(files) : null;
   log(`Geçmiş havuzu: ${pool ? pool.rows.length : 0} maç`);
+  // oran eşleştirme için düz satırlar (yalnız skoru ve MS ortalama oranı olanlar)
+  const esRows = pool ? pool.rows.map((r, i) => ({ d: r[HI.d], h: r[HI.h], a: r[HI.a], lg: pool.lg[i], fh: r[HI.fh], fa: r[HI.fa], hh: r[HI.hh], ha: r[HI.ha], a1: r[HI.a1], ax: r[HI.ax], a2: r[HI.a2], ao: r[HI.ao], au: r[HI.au], ahl: r[HI.ahl], ah1: r[HI.ah1], ah2: r[HI.ah2] })).filter((r) => r.fh != null && r.a1) : [];
+  const esM = histMargins(esRows);
 
   // index + arşiv
   const index = [];
@@ -592,6 +596,21 @@ async function main() {
           if (io && L[sid].oSrc !== 'iddaa') { L[sid].o = io; L[sid].oSrc = 'iddaa'; L[sid].oT = NOW_ISO; }
         }
       }
+      // oran eşleştirme (kullanıcının sistemi): ±0,01 aynı oranlı eski maçların hepsinde çıkan sonuçlar
+      try {
+        const es = q.iddaa && esRows.length && (r.cat || 'M') === 'M' ? esles(esRows, currentOdds(q, esM)) : null;
+        if (es) {
+          for (const x of es.ag) { const k = `${x.mk}|${x.line ?? ''}|${x.sel}`; x.io = q.iddaa?.[k]?.[1] ?? null; x.ik = q.iddk?.[k]?.[1] ?? null; }
+          entry.es = es; f.es = es;
+          const mon = month(r.k);
+          const L = (sigLog[mon] ||= rd(`signals/${mon}.json`, {}));
+          for (const x of es.ag) {
+            if (!x.io || es.n < 2) continue; // yalnız iddaa'da oynanabilen tercihler karneye girer
+            const sid = `${r.id}~esles~${x.mk}|${x.line ?? ''}|${x.sel}`;
+            if (!L[sid]) L[sid] = { m: r.id, sys: 'esles', pick: { mk: x.mk, line: x.line, sel: x.sel }, o: Math.max(x.io, x.ik || 0), oSrc: x.ik > x.io ? 'iddaa.com' : 'iddaa', n: es.n, t: NOW_ISO, k: r.k, h: r.h, a: r.a, lg: r.lg, co: r.co };
+          }
+        }
+      } catch (e) { log('eşleştirme hatası', e.message); }
       // süzgeç önerisi: ilk görüldüğü andaki iddaa oranıyla kaydedilir, sonradan değiştirilmez
       const sz = oneri(q);
       entry.sz = sz ? { kind: sz.kind, mk: sz.mk, line: sz.line, sel: sz.sel, io: sz.io, nes: sz.nes, ik: sz.ik, p: sz.p, ev: sz.ev, src: sz.src } : null;

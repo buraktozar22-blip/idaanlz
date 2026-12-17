@@ -3,6 +3,7 @@ import { fairProbs } from '../../../shared/odds.js';
 import { fmtO } from './common.jsx';
 import { oneri, SUZGEC_TEST, ADAY_TEST } from '../../../shared/suzgec.js';
 import { selName } from '../../../shared/markets.js';
+import { EslesBox } from './esles.jsx';
 
 const BLOCKS = [
   { mk: '1x2', line: '', sels: [['1', 'MS 1'], ['X', 'MS X'], ['2', 'MS 2']], hist: (d) => d && { '1': d.r['1'], X: d.r.X, '2': d.r['2'] } },
@@ -85,6 +86,7 @@ export function Ozet({ f }) {
           ))}
         </tbody>
       </table></div>
+      <EslesBox es={f.es} />
       {alt ? <div class="box info"><b>1/1 ve 2/2 dışında en olası İY/MS: {alt.k}</b> — benzer {d.nHt.toLocaleString('tr-TR')} eski maçta %{Math.round(alt.p * 100)} (adil oran {fmtO(1 / alt.p)}{alt.io ? <>, iddaa {fmtO(alt.io)} → {alt.io * alt.p >= 1 ? <b class="up">değerli (+%{Math.round((alt.io * alt.p - 1) * 100)})</b> : <span class="dn">değersiz ({Math.round((alt.io * alt.p - 1) * 100)}%)</span>}</> : ''}). {alts.length > 1 ? <>Sonraki: {alts.slice(1, 3).map((x) => `${x.k} %${Math.round(x.p * 100)}`).join(', ')}. </> : null}<small class="muted">Not: 56 bin maçlık testte ilk yarı eğilimi, gol beklentisi, lig ve takım geçmişi bu sonuçları MS oranlarından daha iyi tahmin etmedi; bu yüzde yalnızca oranlara dayanır.</small></div> : null}
       {d?.sc?.length ? <div class="box info"><b>Benzer {d.n.toLocaleString('tr-TR')} eski maçta en sık skorlar:</b> {d.sc.map(([k, v]) => `${k} (%${Math.round((v / d.n) * 100)})`).join(' · ')}</div> : null}
       <p class="small muted">
