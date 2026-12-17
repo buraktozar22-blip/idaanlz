@@ -1,6 +1,6 @@
 // "Oran eşleştirme" (kullanıcının sistemi): yaklaşan maçın oranlarıyla ±0,01 içinde aynı olan eski maçlar bulunur.
-// En az 2 oran eşleşir (MS 1 ve MS 2); eşleşen maç sayısı hedeften (4) fazlaysa sırayla yeni oran eklenir
-// (MS 0, 2,5 Üst, 2,5 Alt, Asya handikap ev, dep) — maç sayısı 4'e inene kadar, ama 2'nin altına düşürmeden.
+// Karşılaştırılan oranlar: MS 1, MS 0, MS 2, 2,5 Üst, 2,5 Alt, handikap ev/dep. Hangileri olursa olsun en az 2 oranı
+// tutan eski maçlar alınır; maç sayısı 4'ten fazlaysa eşik 3, 4... orana çıkarılır (2'nin altına düşürmeden).
 // Sonra eşleşen eski maçların HEPSİNDE aynı çıkan sonuçlar listelenir (MS, İY, İY/MS, çifte şans, alt/üst, İY alt/üst, KG, tek/çift, skor, handikap).
 import { settle, selName } from './markets.js';
 import { fairProbs } from './odds.js';
@@ -71,15 +71,24 @@ export function esles(rows, cur, opt = ESLES) {
   const steps = STEPS.filter((s) => (s.ah ? o.ahLine != null && o[s.k] : o[s.k]));
   if (steps.length < 2) return null;
   const ok = (r, s) => r[s.h] && Math.abs(r[s.h] - o[s.k]) <= opt.tol && (!s.ah || r.ahl === o.ahLine);
-  let cands = rows.filter((r) => r.fh != null && ok(r, steps[0]) && ok(r, steps[1]));
-  const used = [steps[0], steps[1]];
-  // maç sayısı hedefin üstündeyse sıradaki oranı ekle; o oran maç sayısını 2'nin altına düşürüyorsa atla, sonrakini dene
-  for (let i = 2; i < steps.length && cands.length > opt.target; i++) {
-    const next = cands.filter((r) => ok(r, steps[i]));
-    if (next.length < opt.min) continue;
-    cands = next; used.push(steps[i]);
+  // Hangi oranlar olursa olsun: her eski maçta kaç oranın (±0,01) tuttuğu sayılır; en az 2 oran tutan maçlar alınır.
+  // Maç sayısı hedefin (4) üstündeyse eşik 3, 4, ... oran yapılır; eşik maç sayısını 2'nin altına düşürecekse durulur.
+  const hits = [];
+  for (const r of rows) {
+    if (r.fh == null) continue;
+    let c = 0;
+    for (const st of steps) if (ok(r, st)) c++;
+    if (c >= 2) hits.push([r, c]);
   }
-  const lvNames = used.map((s) => s.name);
+  let k = 2;
+  while (k < steps.length) {
+    const nk = hits.filter((x) => x[1] >= k + 1).length;
+    if (hits.filter((x) => x[1] >= k).length <= opt.target || nk < opt.min) break;
+    k++;
+  }
+  const cands = hits.filter((x) => x[1] >= k).map((x) => x[0]);
+  const mt = (r) => steps.filter((st) => ok(r, st)).map((st) => st.name);
+  const lvNames = [`en az ${k} oran`];
   if (cands.length < opt.min) return { n: cands.length, lv: lvNames, src: cur.src, ms: [], ag: [] };
   const ag = [];
   const test = (mk, line, sel) => cands.every((r) => settle(mk, sel, line, r)?.w === 1);
@@ -89,8 +98,8 @@ export function esles(rows, cur, opt = ESLES) {
   if (o.ahLine != null) for (const sel of ['1', '2']) if (test('ah', o.ahLine, sel)) ag.push({ mk: 'ah', line: o.ahLine, sel });
   return {
     n: cands.length, lv: lvNames, src: cur.src,
-    cur: Object.fromEntries(used.map((s) => [s.name, o[s.k]])),
-    ms: cands.slice(-10).reverse().map((r) => ({ d: r.d, h: r.h, a: r.a, lg: r.lg, sc: `${r.fh}-${r.fa}`, ht: r.hh != null ? `${r.hh}-${r.ha}` : null })),
+    cur: Object.fromEntries(steps.map((s) => [s.name, s.ah ? `${o[s.k]} (çizgi ${o.ahLine})` : o[s.k]])),
+    ms: cands.slice(-10).reverse().map((r) => ({ d: r.d, h: r.h, a: r.a, lg: r.lg, sc: `${r.fh}-${r.fa}`, ht: r.hh != null ? `${r.hh}-${r.ha}` : null, mt: mt(r) })),
     ag,
   };
 }
@@ -100,10 +109,10 @@ export const agName = (x) => selName(x.mk, x.sel, x.line);
 // Aynı kuralın geçmiş testi (37 lig, 2019+, Avrupa ortalama oranıyla; her maç yalnızca kendinden önceki maçlarla
 // eşleştirildi; sınanan: 2023-07 sonrası 26.392 maç). Tuttu oranları; getiri yalnızca geçmişte oranı olan piyasalarda.
 export const ESLES_TEST = [
-  ['MS', 5290, 0.473, -0.047], ['2,5 Alt/Üst', 7147, 0.522, -0.063], ['Handikap', 4290, 0.44, -0.166],
-  ['Çifte şans', 23589, 0.729, null], ['1,5 Alt/Üst', 10903, 0.726, null], ['3,5 Alt/Üst', 9543, 0.682, null],
-  ['KG', 7122, 0.516, null], ['İY', 4606, 0.387, null], ['İY/MS', 2171, 0.249, null], ['Skor', 751, 0.072, null],
-  ['İY 0,5', 9400, 0.664, null], ['İY 1,5', 8411, 0.612, null], ['Tek/çift', 6854, 0.502, null],
+  ['MS', 3721, 0.519, -0.046], ['2,5 Alt/Üst', 4728, 0.536, -0.061], ['Handikap', 2765, 0.425, -0.2],
+  ['Çifte şans', 17998, 0.745, null], ['1,5 Alt/Üst', 8244, 0.752, null], ['3,5 Alt/Üst', 6854, 0.682, null],
+  ['KG', 4660, 0.528, null], ['İY', 2951, 0.398, null], ['İY/MS', 1389, 0.294, null], ['Skor', 465, 0.101, null],
+  ['İY 0,5', 6856, 0.686, null], ['İY 1,5', 5796, 0.627, null], ['Tek/çift', 4532, 0.489, null],
 ];
 
 /** Kullanıcıya gösterilecek ad: piyasa adı + seçim */
