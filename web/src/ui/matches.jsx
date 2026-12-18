@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { loadIndex, loadRec, favs } from '../data.js';
 import { trDate, trTime } from '../../../shared/util.js';
 import { BestOdds } from './value.jsx';
@@ -74,11 +74,15 @@ export function Matches() {
   const [day, setDay] = useState(today());
   const [st, setSt] = useState('all');
   const [q, setQ] = useState('');
+  const [qIn, setQIn] = useState(''); // yazılan metin; arama 250 ms sonra uygulanır (her harfte tüm liste yeniden çizilmesin)
+  useEffect(() => { const t = setTimeout(() => setQ(qIn), 250); return () => clearTimeout(t); }, [qIn]);
+  const [limit, setLimit] = useState(60);
   const [country, setCountry] = useState('');
   const [cat, setCat] = useState('all');
   const [onlyFav, setOnlyFav] = useState(false);
   const [onlyOdds, setOnlyOdds] = useState(false);
   const [fv, setFv] = useState(favs.all());
+  useEffect(() => setLimit(60), [day, st, q, country, cat, onlyFav, onlyOdds]);
   const isArchive = day !== 'all' && day < shift(today(), -2);
   const rec = useAsync(() => (isArchive ? loadRec(day.slice(0, 7)).catch(() => []) : Promise.resolve(null)), [isArchive, day.slice(0, 7)]);
 
@@ -94,13 +98,17 @@ export function Matches() {
     return L;
   }, [idx.data, rec.data, day, st, q, country, cat, onlyFav, onlyOdds, fv, isArchive]);
 
+  // ana sayfadaki ağır listeler yalnız veri değişince hesaplanır (filtre/arama değişince yeniden hesaplanmaz)
+  const top = useMemo(() => (idx.data ? <><BestOdds matches={idx.data.matches} /><EslesList matches={idx.data.matches} /></> : null), [idx.data]);
+  const dayCounts = useMemo(() => { const c = {}; for (const m of idx.data?.matches || []) { const d = trDate(m.k); c[d] = (c[d] || 0) + 1; } return c; }, [idx.data]);
+  const countries = useMemo(() => [...new Set((idx.data?.matches || []).map((m) => m.co))].sort((a, b) => a.localeCompare(b, 'tr')), [idx.data]);
+
   if (idx.loading && !idx.data) return <Loading text="Maçlar yükleniyor…" />;
   if (idx.error) return <><ErrorBox error={idx.error} title="Maç listesi alınamadı" /><Note>Kaynakların ve toplayıcının durumunu görmek için <a href="#/durum">Veri Durumu</a> ekranına bakın.</Note></>;
   const all = idx.data.matches;
-  const countries = [...new Set(all.map((m) => m.co))].sort((a, b) => a.localeCompare(b, 'tr'));
   const stale = Date.now() - Date.parse(idx.data.t) > 3 * 36e5;
   const days = [-1, 0, 1, 2].map((n) => shift(today(), n));
-  const dayCount = (d) => all.filter((m) => trDate(m.k) === d).length;
+  const dayCount = (d) => dayCounts[d] || 0;
 
   return (
     <div>
@@ -108,8 +116,7 @@ export function Matches() {
         Son veri: <b>{ago(idx.data.t)}</b> ({new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', timeZone: 'Europe/Istanbul' }).format(new Date(idx.data.t))}). Oranlar genelde 30 dakikada bir toplanır; anlık değildir. <a href="#/nesine">Nesine oranlarını aktar →</a>
         {stale && <div><b>Uyarı:</b> veri 3 saatten eski. Toplayıcı gecikmiş olabilir — <a href="#/durum">Veri Durumu</a>.</div>}
       </div>
-      <BestOdds matches={all} />
-      <EslesList matches={all} />
+      {top}
       <div class="chips">
         {days.map((d) => <button class={day === d ? 'on' : ''} onClick={() => setDay(d)}>{d === today() ? 'Bugün' : d === shift(today(), 1) ? 'Yarın' : d === shift(today(), -1) ? 'Dün' : DAY_TR(d)} <small>{dayCount(d)}</small></button>)}
         <button class={day === 'all' ? 'on' : ''} onClick={() => setDay('all')}>Tümü <small>{all.length}</small></button>
@@ -119,7 +126,7 @@ export function Matches() {
         {[['all', 'Tümü'], ['upcoming', 'Maç öncesi'], ['live', 'Canlı'], ['ft', 'Biten']].map(([k, l]) => <button class={st === k ? 'on' : ''} onClick={() => setSt(k)}>{l}</button>)}
       </div>
       <div class="filters">
-        <input type="search" placeholder="Takım, lig veya ülke ara" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+        <input type="search" placeholder="Takım, lig veya ülke ara" value={qIn} onInput={(e) => setQIn(e.currentTarget.value)} />
         <select value={country} onChange={(e) => setCountry(e.currentTarget.value)}><option value="">Tüm ülkeler ({countries.length})</option>{countries.map((c) => <option>{c}</option>)}</select>
         <select value={cat} onChange={(e) => setCat(e.currentTarget.value)}><option value="all">Tüm kategoriler</option><option value="M">Erkek A takımları</option><option value="W">Kadın</option><option value="Y">Genç</option><option value="R">Rezerv/B</option></select>
         <label class="chk"><input type="checkbox" checked={onlyFav} onChange={(e) => setOnlyFav(e.currentTarget.checked)} /> Favoriler</label>
@@ -134,12 +141,13 @@ export function Matches() {
         </Note>
       )}
       <div class="muted small">{list.length} maç gösteriliyor</div>
-      {groupByLeague(list).map(([lg, ms]) => (
+      {groupByLeague(list.slice(0, limit)).map(([lg, ms]) => (
         <div class="lg-group">
           <div class="lg-head">{lg} <small>({ms.length})</small></div>
           {ms.map((m) => <MatchCard m={m} fav={fv.has(m.id)} onFav={(id) => setFv(new Set(favs.toggle(id)))} showDate={day === 'all'} />)}
         </div>
       ))}
+      {list.length > limit && <button class="more" onClick={() => setLimit(limit + 60)}>Daha fazla maç göster ({list.length - limit} kaldı)</button>}
     </div>
   );
 }
