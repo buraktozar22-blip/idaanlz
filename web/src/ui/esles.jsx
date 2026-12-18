@@ -26,7 +26,7 @@ export function EslesList({ matches }) {
   return (
     <div class="best esles">
       <h3>Oran eşleştirme</h3>
-      <div class="box info">Oranları aynı olan eski maçlar bulunur: önce <b>birebir aynı</b> oran aranır, en az 2 maç çıkmazsa <b>±0,01</b> pay verilir. Önce MS 1 ve MS 2 eşleştirilir; eşleşen maç 4’ten fazlaysa sırayla MS 0, 2,5 Üst/Alt ve handikap eklenir. Eşleşen eski maçların <b>hepsinde</b> aynı çıkan sonuçlar gösterilir. {L.length} maçta ortak sonuç var.</div>
+      <div class="box info">Oranları aynı olan eski maçlar bulunur: önce <b>birebir aynı</b> oran aranır, en az 2 maç çıkmazsa <b>±0,01</b> pay verilir. Önce MS 1 ve MS 2 eşleştirilir; eşleşen maç 2’den fazlaysa sırayla MS 0, 2,5 Üst/Alt ve handikap eklenir (2 maç kalana kadar). Eşleşen eski maçların <b>hepsinde</b> aynı çıkan sonuçlar gösterilir. {L.length} maçta ortak sonuç var.</div>
       <div class="tbl-wrap"><table class="tbl best-tbl">
         <thead><tr><th>Maç</th><th>Eşleşen eski maçların hepsinde</th></tr></thead>
         <tbody>{L.slice(0, n).map((m, i, a) => [

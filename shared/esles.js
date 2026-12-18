@@ -1,11 +1,11 @@
 // "Oran eşleştirme" (kullanıcının sistemi): yaklaşan maçın oranlarıyla ±0,01 içinde aynı olan eski maçlar bulunur.
-// En az 2 oran eşleşir (MS 1 ve MS 2); eşleşen maç sayısı hedeften (4) fazlaysa sırayla yeni oran eklenir
-// (MS 0, 2,5 Üst, 2,5 Alt, Asya handikap ev, dep) — maç sayısı 4'e inene kadar, ama 2'nin altına düşürmeden.
+// En az 2 oran eşleşir (MS 1 ve MS 2); eşleşen maç sayısı hedeften (2) fazlaysa sırayla yeni oran eklenir
+// (MS 0, 2,5 Üst, 2,5 Alt, Asya handikap ev, dep) — maç sayısı 2'ye inene kadar, ama 2'nin altına düşürmeden.
 // Sonra eşleşen eski maçların HEPSİNDE aynı çıkan sonuçlar listelenir (MS, İY, İY/MS, çifte şans, alt/üst, İY alt/üst, KG, tek/çift, skor, handikap).
 import { settle, selName } from './markets.js';
 import { fairProbs } from './odds.js';
 
-export const ESLES = { tol: 0.0101, target: 4, min: 2 };
+export const ESLES = { tol: 0.0101, target: 2, min: 2 };
 
 // geçmiş satırı alan adları: piyasa ortalaması (maç öncesi, kapanıştan önce)
 const STEPS = [
