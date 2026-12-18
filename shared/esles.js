@@ -65,7 +65,15 @@ const OUT_MK = [
 ];
 
 /** rows: {d,h,a,lg,fh,fa,hh,ha,a1,ax,a2,ao,au,ahl,ah1,ah2} ; cur: currentOdds(...) */
+/** Önce birebir aynı oranlar (kuruş kuruş); en az 2 eski maç çıkmazsa ±0,01 ile yeniden aranır. */
 export function esles(rows, cur, opt = ESLES) {
+  const exact = eslesTol(rows, cur, { ...opt, tol: 0.0001 });
+  if (!exact || exact.n >= opt.min) return exact && { ...exact, tolTxt: 'birebir aynı' };
+  const wide = eslesTol(rows, cur, opt);
+  return wide && { ...wide, tolTxt: '±0,01' };
+}
+
+function eslesTol(rows, cur, opt) {
   if (!cur) return null;
   const o = cur.o;
   const steps = STEPS.filter((s) => (s.ah ? o.ahLine != null && o[s.k] : o[s.k]));

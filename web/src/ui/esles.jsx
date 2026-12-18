@@ -26,13 +26,13 @@ export function EslesList({ matches }) {
   return (
     <div class="best esles">
       <h3>Oran eşleştirme</h3>
-      <div class="box info">Oranları ±0,01 içinde aynı olan eski maçlar bulunur. Önce MS 1 ve MS 2 eşleştirilir; eşleşen maç 4’ten fazlaysa sırayla MS 0, 2,5 Üst/Alt ve handikap eklenir. Eşleşen eski maçların <b>hepsinde</b> aynı çıkan sonuçlar gösterilir. {L.length} maçta ortak sonuç var.</div>
+      <div class="box info">Oranları aynı olan eski maçlar bulunur: önce <b>birebir aynı</b> oran aranır, en az 2 maç çıkmazsa <b>±0,01</b> pay verilir. Önce MS 1 ve MS 2 eşleştirilir; eşleşen maç 4’ten fazlaysa sırayla MS 0, 2,5 Üst/Alt ve handikap eklenir. Eşleşen eski maçların <b>hepsinde</b> aynı çıkan sonuçlar gösterilir. {L.length} maçta ortak sonuç var.</div>
       <div class="tbl-wrap"><table class="tbl best-tbl">
         <thead><tr><th>Maç</th><th>Eşleşen eski maçların hepsinde</th></tr></thead>
         <tbody>{L.slice(0, n).map((m, i, a) => [
           i === 0 || trDate(a[i - 1].k) !== trDate(m.k) ? <tr class="dayrow"><td colSpan={2}><b>{dayLabel(m.k)}</b></td></tr> : null,
           <tr onClick={() => (location.hash = `#/m/${m.id}`)}>
-            <td><a href={`#/m/${m.id}`}>{m.h} – {m.a}</a><br /><small class="muted">{trTime(m.k)} · {m.es.n} eşleşen maç ({m.es.lv.join(', ')})</small></td>
+            <td><a href={`#/m/${m.id}`}>{m.h} – {m.a}</a><br /><small class="muted">{trTime(m.k)} · {m.es.n} eşleşen maç ({m.es.lv.join(', ')}; {m.es.tolTxt || '±0,01'})</small></td>
             <td>{[...m.es.ag].sort((a, b) => !!b.io - !!a.io).map((x) => <span class="agchip">{agLabel(x)} {odd(x)}</span>)}</td>
           </tr>,
         ])}</tbody>
@@ -48,8 +48,8 @@ export function EslesBox({ es }) {
   return (
     <div class="box info esles">
       <b>Oran eşleştirme: </b>
-      {es.n < 2 ? <>bu oranlarla (±0,01) en az 2 eski maç bulunamadı.</> : <>
-        {curTxt(es)} oranları (kaynak: {es.src}) ±0,01 içinde <b>{es.n} eski maçla</b> eşleşti.{' '}
+      {es.n < 2 ? <>bu oranlarla (birebir aynı ya da ±0,01) en az 2 eski maç bulunamadı.</> : <>
+        {curTxt(es)} oranları (kaynak: {es.src}) {es.tolTxt === 'birebir aynı' ? <b>birebir aynı</b> : '±0,01 içinde'} <b>{es.n} eski maçla</b> eşleşti.{' '}
         {es.ag.length ? <>Hepsinde aynı çıkanlar: {es.ag.map((x) => <span class="agchip">{agLabel(x)} {odd(x)}</span>)}</> : 'Bu maçların hepsinde ortak çıkan sonuç yok.'}
         <details class="small"><summary>Eşleşen maçlar</summary>
           <ul>{es.ms.map((x) => <li>{x.d} · {x.h} – {x.a} <b>{x.sc}</b>{x.ht ? ` (İY ${x.ht})` : ''} <small class="muted">{x.lg}</small></li>)}</ul>
