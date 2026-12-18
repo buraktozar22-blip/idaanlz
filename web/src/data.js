@@ -2,7 +2,7 @@
 // Varsayılan adres raw.githubusercontent.com (CORS açık, ~5 dk önbellek). ?data=<adres> ile değiştirilebilir (yerel test).
 
 const qs = new URLSearchParams(location.search);
-export const DATA_BASE = (qs.get('data') || localStorage.getItem('dataBase') || 'https://raw.githubusercontent.com/glorks111/mkm/data/').replace(/\/?$/, '/');
+export const DATA_BASE = (qs.get('data') || localStorage.getItem('dataBase') || 'https://raw.githubusercontent.com/buraktozar22-blip/idaanlz/data/').replace(/\/?$/, '/');
 
 const cache = new Map();
 

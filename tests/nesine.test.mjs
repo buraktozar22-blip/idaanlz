@@ -18,10 +18,10 @@ test('Nesine aktarımı çözülür (MS, alt/üst çizgisi, kapalı oran atılı
 });
 
 test('yer imi kodu tek satır ve uygulama adresini içerir', () => {
-  const b = bookmarklet('https://glorks111.github.io/mkm/');
+  const b = bookmarklet('https://buraktozar22-blip.github.io/idaanlz/');
   assert.ok(b.startsWith('javascript:(function(){'));
   assert.ok(!b.includes('\n'));
-  assert.ok(b.includes('https://glorks111.github.io/mkm/'));
+  assert.ok(b.includes('https://buraktozar22-blip.github.io/idaanlz/'));
 });
 
 import { normIddaa } from '../collector/iddaa.mjs';

@@ -23,7 +23,7 @@ export const NES_MST = {
 
 export const NESINE_FEED = 'https://cdnbulten.nesine.com/api/bulten/getprebultenfull';
 
-/** Yer imi (bookmarklet) kodu. app: uygulamanın tam adresi (ör. https://glorks111.github.io/mkm/) */
+/** Yer imi (bookmarklet) kodu. app: uygulamanın tam adresi (ör. https://buraktozar22-blip.github.io/idaanlz/) */
 export function bookmarklet(app, everyMin = 5) {
   const codes = Object.keys(NES_MST).join(',');
   // İlk dokunuşta uygulama yeni sekmede açılır; Nesine sekmesi açık kaldıkça her ${everyMin} dakikada bir aynı bülten

@@ -1,5 +1,5 @@
 // HTTP katmanı: tanımlı User-Agent, zaman aşımı, otomatik yeniden deneme (üstel bekleme), 429'da bekleme.
-export const UA = 'oran-arastirma/1.0 (kisisel, ticari olmayan arastirma araci; github.com/glorks111/mkm)';
+export const UA = 'oran-arastirma/1.0 (kisisel, ticari olmayan arastirma araci; github.com/buraktozar22-blip/idaanlz)';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
