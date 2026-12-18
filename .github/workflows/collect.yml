@@ -1,7 +1,7 @@
 name: Veri toplayıcı
 
 # ~30 dakikada bir: Smarkets + Matchbook oranları/maçları, football-data fikstür ve geçmiş dosyaları.
-# Sonuç "data" dalına tek commit olarak yazılır (dal şişmez); uygulama dosyaları oradan okur.
+# Sonuç "data" dalına yazılır: her turda yalnız değişen dosyalar; günde bir kez geçmiş tek commit'e indirilir.
 # Not: GitHub zamanlanmış işleri sık sık atlıyor/geciktiriyor (gözlenen: ~2 saatte bir). Bu yüzden her çalışma
 # 6 tur toplar (turlar arası ~15 dk). Gerçek zamanlı değildir.
 on:
@@ -44,21 +44,36 @@ jobs:
             # turlar arasında yayımlanan kod düzeltmeleri hemen kullanılsın (yalnız toplayıcı kodu)
             if [ $r -gt 1 ]; then git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- collector shared package.json || true; fi
             node collector/run.mjs data-branch || { echo "Tur $r başarısız"; [ $r -eq 1 ] && exit 1; break; }
-            tmp=$(mktemp -d)
-            cp -r data-branch/. "$tmp"/
-            rm -rf "$tmp/.git"
-            (
-              cd "$tmp"
-              printf 'Oran Araştırma toplayıcı verisi. Kişisel, ticari olmayan kullanım içindir; yeniden dağıtmayın.\n' > README.md
-              git init -q -b data
-              git config user.name "oran-toplayici"
-              git config user.email "oran-toplayici@users.noreply.github.com"
-              git add -A
-              git commit -qm "Veri $(date -u +%Y-%m-%dT%H:%MZ)"
-              git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-              for i in 1 2 3 4; do git push -f origin data && break || sleep $((i*10)); done
-            )
-            rm -rf "$tmp"
+            printf 'Oran Araştırma toplayıcı verisi. Kişisel, ticari olmayan kullanım içindir; yeniden dağıtmayın.\n' > data-branch/README.md
+            if { [ $r -eq 1 ] && [ "$(date -u +%H)" = "03" ]; } || [ ! -e data-branch/.git ]; then
+              # günde bir kez: geçmişi tek commit'e indir (dal şişmesin)
+              tmp=$(mktemp -d)
+              cp -r data-branch/. "$tmp"/
+              rm -rf "$tmp/.git"
+              (
+                cd "$tmp"
+                git init -q -b data
+                git config user.name "oran-toplayici"
+                git config user.email "oran-toplayici@users.noreply.github.com"
+                git add -A
+                git commit -qm "Veri $(date -u +%Y-%m-%dT%H:%MZ) (günlük sıkıştırma)"
+                git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+                for i in 1 2 3 4; do git push -f origin data && break || sleep $((i*10)); done
+              )
+              rm -rf "$tmp"
+              rm -rf data-branch && git worktree prune
+              git fetch -q --depth 1 origin data && git worktree add -q --detach data-branch FETCH_HEAD
+            else
+              # diğer turlar: yalnızca değişen dosyalar gönderilir (her turda tüm veriyi yeniden yüklemez)
+              (
+                cd data-branch
+                git config user.name "oran-toplayici"
+                git config user.email "oran-toplayici@users.noreply.github.com"
+                git add -A
+                git commit -qm "Veri $(date -u +%Y-%m-%dT%H:%MZ)" || true
+                for i in 1 2 3 4; do git push -q origin HEAD:refs/heads/data && break || sleep $((i*10)); done
+              )
+            fi
             if [ $r -lt $rounds ]; then
               wait=$((900 - ($(date +%s) - start))); [ $wait -gt 0 ] && sleep $wait
             fi
