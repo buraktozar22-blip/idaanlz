@@ -65,7 +65,7 @@ export function BestOdds({ matches }) {
         </tbody>
       </table></div>
       {n < L.length && <button class="more" onClick={() => setN(n + 20)}>Daha fazla göster ({L.length - n} kaldı)</button>}
-      <small class="muted">Adil oran: Avrupa borsasının (yoksa Pinnacle) oranlarından bahisçi payı çıkarılarak bulunur. Değer: iddaa oranıyla 100 TL’lik bahsin uzun vadede ortalama kazanç/kaybı. Oranlar genelde 15–30 dakikada bir çekilir; anlık değildir.</small>
+      <small class="muted">Adil oran: Avrupa borsasının (yoksa Pinnacle) oranlarından bahisçi payı çıkarılarak bulunur. Değer: iddaa oranıyla 100 TL’lik bahsin uzun vadede ortalama kazanç/kaybı. Oranlar genelde 30 dakikada bir çekilir; anlık değildir.</small>
     </div>
   );
 }

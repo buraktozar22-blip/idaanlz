@@ -3,10 +3,10 @@ name: Veri toplayıcı
 # ~30 dakikada bir: Smarkets + Matchbook oranları/maçları, football-data fikstür ve geçmiş dosyaları.
 # Sonuç "data" dalına yazılır: her turda yalnız değişen dosyalar; günde bir kez geçmiş tek commit'e indirilir.
 # Not: GitHub zamanlanmış işleri sık sık atlıyor/geciktiriyor (gözlenen: ~2 saatte bir). Bu yüzden her çalışma
-# 6 tur toplar (turlar arası ~15 dk). Gerçek zamanlı değildir.
+# 2 tur toplar (turlar arası ~30 dk); saatte bir başlar. GitHub kaynaklarını az kullanmak için seyrek tutuldu. Gerçek zamanlı değildir.
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 115
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,9 +36,9 @@ jobs:
           else
             mkdir data-branch
           fi
-      - name: Topla ve yaz (6 tur, ~15 dk arayla; push ile tetiklenince tek tur)
+      - name: Topla ve yaz (2 tur, ~30 dk arayla; push ile tetiklenince tek tur)
         run: |
-          rounds=6; [ "${{ github.event_name }}" = "schedule" ] || rounds=1
+          rounds=2; [ "${{ github.event_name }}" = "schedule" ] || rounds=1
           for r in $(seq 1 $rounds); do
             start=$(date +%s)
             # turlar arasında yayımlanan kod düzeltmeleri hemen kullanılsın (yalnız toplayıcı kodu)
@@ -75,6 +75,6 @@ jobs:
               )
             fi
             if [ $r -lt $rounds ]; then
-              wait=$((900 - ($(date +%s) - start))); [ $wait -gt 0 ] && sleep $wait
+              wait=$((1800 - ($(date +%s) - start))); [ $wait -gt 0 ] && sleep $wait
             fi
           done
