@@ -117,5 +117,90 @@ export const ESLES_TEST = [
 /** Kullanıcıya gösterilecek ad: piyasa adı + seçim */
 export function agLabel(x) {
   const n = selName(x.mk, x.sel, x.line);
+  if (x.mk === 'eh') return iddKeyName(`eh|${x.line}|${x.sel}`);
+  if (x.mk === 'htft') return `İY/MS ${T0(x.sel)}`;
+  if (x.mk === '1x2') return `MS ${T0(x.sel)}`;
+  if (x.mk === 'ht1x2') return `İY ${T0(x.sel)}`;
   return { dc: `ÇŞ ${n}`, cs: `Skor ${x.sel}`, ah: `Handikap ${n}`, ht1x2: n.startsWith('İY') ? n : `İY ${n}`, htbtts: n.startsWith('İY') ? n : `İY KG ${n}`, btts: n.startsWith('KG') ? n : `KG ${n}`, oe: x.sel === 'odd' ? 'Tek' : x.sel === 'even' ? 'Çift' : n }[x.mk] || n;
+}
+
+// ------------------------------------------------------------------------------------------------
+// iddaa oran eşleştirme (kullanıcının sistemi, 18.12.2026): iddaa oranı iddaa oranıyla karşılaştırılır.
+// Karşılaştırılan oranlar (Nesine/bayi oranı): MS 1-0-2, handikaplı MS 1-0-2 (aynı handikap), 2,5 Alt/Üst, KG Var/Yok,
+// İY/MS 9 seçenek, İY 1-0-2, 1,5 Alt/Üst, İY 1,5 Alt/Üst. Hangileri olursa olsun EN AZ 3 oranı tutan bitmiş maçlar alınır;
+// 2'den fazla maç varsa eşik 4, 5, ... orana çıkar (2 maçın altına düşmeden). Önce birebir aynı, yoksa ±0,01.
+// Arşiv: uygulamanın 14.12.2026'dan beri kaydettiği bitmiş iddaa maçları (her gün büyür).
+const IY_MS = ['1/1', '1/X', '1/2', 'X/1', 'X/X', 'X/2', '2/1', '2/X', '2/2'];
+export const IDD_KEYS = [
+  ...['1', 'X', '2'].map((s) => `1x2||${s}`),
+  ...['U', 'O'].map((s) => `ou|2.5|${s}`),
+  ...['Y', 'N'].map((s) => `btts||${s}`),
+  ...IY_MS.map((s) => `htft||${s}`),
+  ...['1', 'X', '2'].map((s) => `ht1x2||${s}`),
+  ...['U', 'O'].map((s) => `ou|1.5|${s}`),
+  ...['U', 'O'].map((s) => `htou|1.5|${s}`),
+];
+const T0 = (s) => s.replace(/X/g, '0');
+export function iddKeyName(k) {
+  const [mk, line, sel] = k.split('|');
+  const ln = line ? line.replace('.', ',') : '';
+  const au = sel === 'O' ? 'Üst' : 'Alt';
+  switch (mk) {
+    case '1x2': return `MS ${T0(sel)}`;
+    case 'eh': return `Handikap (${+line > 0 ? '+' : ''}${ln}) ${T0(sel)}`;
+    case 'ou': return `${ln} ${au}`;
+    case 'btts': return sel === 'Y' ? 'KG Var' : 'KG Yok';
+    case 'htft': return `İY/MS ${T0(sel)}`;
+    case 'ht1x2': return `İY ${T0(sel)}`;
+    case 'htou': return `İY ${ln} ${au}`;
+    default: return k;
+  }
+}
+
+/** Maçın karşılaştırılacak iddaa oranları: { 'mk|line|sel': oran } (son maç öncesi oran) */
+export function iddaaCur(q) {
+  const t = q?.iddaa || {};
+  const out = {};
+  for (const k of IDD_KEYS) if (t[k]?.[1] > 1) out[k] = t[k][1];
+  for (const k of Object.keys(t)) if (k.startsWith('eh|') && t[k]?.[1] > 1) out[k] = t[k][1];
+  return out;
+}
+
+const OUT_IDD = [...OUT_MK];
+
+function iddRun(pool, cur, tol, opt) {
+  const keys = Object.keys(cur);
+  const hits = [];
+  for (const r of pool) {
+    const mt = [];
+    for (const k of keys) { const v = r.od[k]; if (v && Math.abs(v - cur[k]) <= tol) mt.push(k); }
+    if (mt.length >= 3) hits.push({ r, mt });
+  }
+  let k = 3;
+  while (hits.filter((x) => x.mt.length >= k).length > opt.target && hits.filter((x) => x.mt.length >= k + 1).length >= opt.min) k++;
+  return { k, list: hits.filter((x) => x.mt.length >= k).sort((a, b) => b.mt.length - a.mt.length || (a.r.k < b.r.k ? 1 : -1)) };
+}
+
+/** pool: [{ id, k, h, a, lgName, fh, fa, hh, ha, od: { 'mk|line|sel': iddaa oranı } }] */
+export function eslesIddaa(pool0, cur, opt = ESLES, self = null) {
+  if (Object.keys(cur).length < 3) return null;
+  // maçın kendisi ve ondan sonra başlamış maçlar karşılaştırmaya girmez
+  const pool = self ? pool0.filter((r) => r.id !== self.id && r.k < self.k) : pool0;
+  let tolTxt = 'birebir aynı';
+  let res = iddRun(pool, cur, 0.0001, opt);
+  if (res.list.length < opt.min) { res = iddRun(pool, cur, opt.tol, opt); tolTxt = '±0,01'; }
+  const base = { pool: pool.length, n: res.list.length, lv: [`en az ${res.k} oran`], tolTxt, src: 'iddaa oranı (iddaa arşiviyle)' };
+  if (res.list.length < opt.min) return { ...base, ms: [], ag: [] };
+  const cands = res.list.map((x) => x.r);
+  const ag = [];
+  const test = (mk, line, sel) => cands.every((r) => settle(mk, sel, line, r)?.w === 1);
+  for (const [mk, line, sels] of OUT_IDD) for (const sel of sels) if (test(mk, line, sel)) ag.push({ mk, line, sel });
+  const ehKey = Object.keys(cur).find((x) => x.startsWith('eh|'));
+  if (ehKey) { const line = +ehKey.split('|')[1]; for (const sel of ['1', 'X', '2']) if (test('eh', line, sel)) ag.push({ mk: 'eh', line, sel }); }
+  const sc = `${cands[0].fh}-${cands[0].fa}`;
+  if (test('cs', null, sc)) ag.push({ mk: 'cs', line: null, sel: sc });
+  return {
+    ...base, ag,
+    ms: res.list.slice(0, 10).map(({ r, mt }) => ({ d: r.k.slice(0, 10), h: r.h, a: r.a, lg: r.lgName || r.lg, sc: `${r.fh}-${r.fa}`, ht: r.hh != null ? `${r.hh}-${r.ha}` : null, mt: mt.map((k) => `${iddKeyName(k)} ${String(r.od[k].toFixed(2)).replace('.', ',')}`) })),
+  };
 }
