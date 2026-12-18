@@ -665,7 +665,14 @@ async function main() {
 
   for (const [id, f] of matchFiles) if (state.reg[id]) wr(`m/${id}.json`, f);
   index.sort((a, b) => (a.k < b.k ? -1 : 1));
-  wr('index.json', { t: NOW_ISO, matches: index, rec: recIndex, signals: sigIndex });
+  // index.json telefonda hızlı açılsın diye inceltilir; ayrıntılar maçın kendi dosyasında (m/<id>.json)
+  const slim = (e) => ({
+    ...e,
+    sys: (e.sys || []).map((x) => x.slice(0, 4)),
+    mv: (e.mv || []).filter((x) => x.ch <= -0.05).map(({ bk, mk, sel, line, from, to, ch, t0, t1, liq }) => ({ bk, mk, sel, line, from, to, ch, t0, t1, liq })),
+    es: e.es ? { n: e.es.n, lv: e.es.lv, tolTxt: e.es.tolTxt, src: e.es.src, ag: e.es.ag } : undefined,
+  });
+  wr('index.json', { t: NOW_ISO, matches: index.map(slim), rec: recIndex, signals: sigIndex });
 
   // kapsam tablosu
   const cov = rd('coverage.json', { leagues: {} }).leagues;

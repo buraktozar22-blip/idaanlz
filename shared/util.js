@@ -26,16 +26,22 @@ export function tzOffsetMinutes(ts, tz) {
 }
 
 /** UTC ISO -> Türkiye saatiyle 'YYYY-MM-DD' */
+// Biçimlendiriciler bir kez kurulur (her çağrıda yeni Intl nesnesi kurmak telefonda listeyi yavaşlatıyordu)
+const F_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: TR_TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+const F_TIME = new Intl.DateTimeFormat('tr-TR', { timeZone: TR_TZ, hour: '2-digit', minute: '2-digit' });
+const F_DT = new Intl.DateTimeFormat('tr-TR', { timeZone: TR_TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const memo = new Map();
 export function trDate(iso) {
-  const f = new Intl.DateTimeFormat('en-CA', { timeZone: TR_TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
-  return f.format(new Date(iso));
+  let v = memo.get(iso);
+  if (v === undefined) { v = F_DATE.format(new Date(iso)); if (memo.size > 20000) memo.clear(); memo.set(iso, v); }
+  return v;
 }
 export function trTime(iso) {
-  return new Intl.DateTimeFormat('tr-TR', { timeZone: TR_TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+  return F_TIME.format(new Date(iso));
 }
 export function trDateTime(iso) {
   if (!iso) return '—';
-  return new Intl.DateTimeFormat('tr-TR', { timeZone: TR_TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+  return F_DT.format(new Date(iso));
 }
 
 /** 'DD/MM/YYYY' veya 'DD/MM/YY' -> 'YYYY-MM-DD' */
