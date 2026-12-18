@@ -19,6 +19,7 @@ export const NES_MST = {
   720: ['htbtts', ['Y', 'N']],
   90: ['htft', ['1/1', '1/X', '1/2', 'X/1', 'X/X', 'X/2', '2/1', '2/X', '2/2']],
   91: ['oe', ['odd', 'even']],
+  100: ['eh', ['1', 'X', '2'], true], // handikaplı MS; çizgi ev sahibinin golüne eklenir (sov 1 = ev +1)
 };
 
 export const NESINE_FEED = 'https://cdnbulten.nesine.com/api/bulten/getprebultenfull';

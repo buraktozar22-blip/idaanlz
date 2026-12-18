@@ -5,7 +5,7 @@ import path from 'node:path';
 import { collectSmarkets } from './smarkets.mjs';
 import { collectMatchbook } from './matchbook.mjs';
 import { oneri } from '../shared/suzgec.js';
-import { esles, currentOdds, histMargins } from '../shared/esles.js';
+import { eslesIddaa, iddaaCur } from '../shared/esles.js';
 import { collectIddaa, collectIddaaResults, compName } from './iddaa.mjs';
 import { collectFixtures, fetchMainSeason, fetchExtra, MAIN_DIVS, EXTRA, HIST_FIELDS, seasonsFrom } from './footballdata.mjs';
 import { explain, sleep } from './http.mjs';
@@ -31,7 +31,7 @@ const CFG = {
   smMaxQuoteCalls: ARGS.has('--quick') ? 5 : 55,
   heartbeatMin: 360, // değişmese de 6 saatte bir nokta eklenir (verinin hâlâ geçerli olduğunu gösterir)
   keepDaysAfter: 2,
-  archiveMarkets: new Set(['1x2', 'ht1x2', 'htft', 'dc', 'dnb', 'ou', 'htou', 'btts', 'ah', 'cs', 'oe', '1x2btts', '1x2ou', 'htdc', 'hou', 'aou']),
+  archiveMarkets: new Set(['eh', '1x2', 'ht1x2', 'htft', 'dc', 'dnb', 'ou', 'htou', 'btts', 'ah', 'cs', 'oe', '1x2btts', '1x2ou', 'htdc', 'hou', 'aou']),
 };
 
 const rd = (p, d) => { try { return JSON.parse(fs.readFileSync(path.join(DIR, p), 'utf8')); } catch { return d; } };
@@ -390,7 +390,7 @@ function markNoResult() {
 }
 
 // ------------------------------------------------------------------ Index ve işaretler
-const Q_MK = new Set(['1x2', 'ht1x2', 'dc', 'btts', 'htft', 'dnb', 'ou', 'ah']);
+const Q_MK = new Set(['1x2', 'ht1x2', 'dc', 'btts', 'htft', 'dnb', 'ou', 'ah', 'htou', 'eh']);
 const BK2SRC = { 'Piyasa ortalaması': 'avg', Bet365: 'b365', Pinnacle: 'pin' };
 
 function buildQ(f) {
@@ -400,6 +400,7 @@ function buildQ(f) {
     const p = parseKey(key);
     if (!Q_MK.has(p.mk)) continue;
     if (p.mk === 'ou' && ![1.5, 2.5, 3.5].includes(p.line)) continue;
+    if (p.mk === 'htou' && ![0.5, 1.5].includes(p.line)) continue;
     const pre = ser.filter((x) => !x[2]);
     if (!pre.length) continue;
     const k = `${p.mk}|${p.line ?? ''}|${p.sel}`;
@@ -498,9 +499,30 @@ async function main() {
   // Sistem havuzu
   const pool = files.length ? makePool(files) : null;
   log(`Geçmiş havuzu: ${pool ? pool.rows.length : 0} maç`);
-  // oran eşleştirme için düz satırlar (yalnız skoru ve MS ortalama oranı olanlar)
-  const esRows = pool ? pool.rows.map((r, i) => ({ d: r[HI.d], h: r[HI.h], a: r[HI.a], lg: pool.lg[i], fh: r[HI.fh], fa: r[HI.fa], hh: r[HI.hh], ha: r[HI.ha], a1: r[HI.a1], ax: r[HI.ax], a2: r[HI.a2], ao: r[HI.ao], au: r[HI.au], ahl: r[HI.ahl], ah1: r[HI.ah1], ah2: r[HI.ah2] })).filter((r) => r.fh != null && r.a1) : [];
-  const esM = histMargins(esRows);
+  // oran eşleştirme arşivi: uygulamanın kaydettiği, sonucu belli bitmiş iddaa maçları (son maç öncesi iddaa oranlarıyla)
+  const iddPool = [];
+  {
+    const seen = new Set();
+    const addRow = (r, odds) => {
+      if (seen.has(r.id) || !r.sc || r.sc.fh == null) return;
+      const od = {};
+      for (const [key, v] of Object.entries(odds)) if (key.startsWith('id|iddaa|')) od[key.slice(9)] = v;
+      if (Object.keys(od).length < 3) return;
+      seen.add(r.id);
+      iddPool.push({ id: r.id, k: r.k, h: r.h, a: r.a, lg: r.lg, lgName: r.lgName, ...r.sc, od });
+    };
+    for (const r of Object.values(state.reg)) {
+      if (r.st !== 'ft' || !r.sc) continue;
+      const odds = {};
+      for (const [key, ser] of Object.entries(mf(r.id).odds)) { const pre = ser.filter((x) => !x[2]); if (pre.length) odds[key] = pre[pre.length - 1][1]; }
+      addRow(r, odds);
+    }
+    const recDir = path.join(DIR, 'rec');
+    if (fs.existsSync(recDir)) for (const fn of fs.readdirSync(recDir)) if (fn.endsWith('.json')) {
+      for (const r of rd(`rec/${fn}`, [])) addRow(r, Object.fromEntries(Object.entries(r.o || {}).map(([k, v]) => [k, v[1]])));
+    }
+    log(`iddaa eşleştirme arşivi: ${iddPool.length} bitmiş maç`);
+  }
 
   // index + arşiv
   const index = [];
@@ -598,7 +620,7 @@ async function main() {
       }
       // oran eşleştirme (kullanıcının sistemi): ±0,01 aynı oranlı eski maçların hepsinde çıkan sonuçlar
       try {
-        const es = q.iddaa && esRows.length && (r.cat || 'M') === 'M' ? esles(esRows, currentOdds(q, esM)) : null;
+        const es = q.iddaa && iddPool.length ? eslesIddaa(iddPool, iddaaCur(q), undefined, { id: r.id, k: r.k }) : null;
         if (es) {
           for (const x of es.ag) { const k = `${x.mk}|${x.line ?? ''}|${x.sel}`; x.io = q.iddaa?.[k]?.[1] ?? null; x.ik = q.iddk?.[k]?.[1] ?? null; }
           entry.es = es; f.es = es;
@@ -606,8 +628,8 @@ async function main() {
           const L = (sigLog[mon] ||= rd(`signals/${mon}.json`, {}));
           for (const x of es.ag) {
             if (!x.io || es.n < 2) continue; // yalnız iddaa'da oynanabilen tercihler karneye girer
-            const sid = `${r.id}~esles~${x.mk}|${x.line ?? ''}|${x.sel}`;
-            if (!L[sid]) L[sid] = { m: r.id, sys: 'esles', pick: { mk: x.mk, line: x.line, sel: x.sel }, o: Math.max(x.io, x.ik || 0), oSrc: x.ik > x.io ? 'iddaa.com' : 'iddaa', n: es.n, t: NOW_ISO, k: r.k, h: r.h, a: r.a, lg: r.lg, co: r.co };
+            const sid = `${r.id}~esles-iddaa~${x.mk}|${x.line ?? ''}|${x.sel}`;
+            if (!L[sid]) L[sid] = { m: r.id, sys: 'esles-iddaa', pick: { mk: x.mk, line: x.line, sel: x.sel }, o: Math.max(x.io, x.ik || 0), oSrc: x.ik > x.io ? 'iddaa.com' : 'iddaa', n: es.n, t: NOW_ISO, k: r.k, h: r.h, a: r.a, lg: r.lg, co: r.co };
           }
         }
       } catch (e) { log('eşleştirme hatası', e.message); }
@@ -670,7 +692,7 @@ async function main() {
     ...e,
     sys: (e.sys || []).map((x) => x.slice(0, 4)),
     mv: (e.mv || []).filter((x) => x.ch <= -0.05).map(({ bk, mk, sel, line, from, to, ch, t0, t1, liq }) => ({ bk, mk, sel, line, from, to, ch, t0, t1, liq })),
-    es: e.es ? { n: e.es.n, lv: e.es.lv, tolTxt: e.es.tolTxt, src: e.es.src, ag: e.es.ag } : undefined,
+    es: e.es ? { n: e.es.n, lv: e.es.lv, tolTxt: e.es.tolTxt, src: e.es.src, pool: e.es.pool, ag: e.es.ag } : undefined,
   });
   wr('index.json', { t: NOW_ISO, matches: index.map(slim), rec: recIndex, signals: sigIndex });
 

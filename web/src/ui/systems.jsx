@@ -58,7 +58,7 @@ function Karne({ months }) {
   const st = useAsync(() => Promise.all(months.map((m) => loadSignals(m).catch(() => ({})))), [months.join()]);
   if (!months.length) return <Note kind="warn">Henüz kayıtlı işaret yok.</Note>;
   if (st.loading) return <Loading />;
-  const names = { ...Object.fromEntries(allSystems().map((x) => [x.id, x.name])), suzgec: SZ_NAME, 'suzgec-aday': SZA_NAME, esles: 'Oran eşleştirme (±0,01, hepsinde aynı çıkanlar)', 'dis-dh-iyms': 'Eski İY/MS takım sistemi (16.12’de kaldırıldı)' };
+  const names = { ...Object.fromEntries(allSystems().map((x) => [x.id, x.name])), suzgec: SZ_NAME, 'suzgec-aday': SZA_NAME, esles: 'Oran eşleştirme — eski kural (Avrupa oranı, MS 1+MS 2; 18.12’de değişti)', 'esles-iddaa': 'Oran eşleştirme (iddaa arşivi, en az 3 oran)', 'dis-dh-iyms': 'Eski İY/MS takım sistemi (16.12’de kaldırıldı)' };
   const by = {};
   for (const L of st.data || []) for (const x of Object.values(L)) {
     const k = (by[x.sys] ||= { id: x.sys, n: 0, done: 0, w: 0, v: 0, pl: 0, so: 0, no: 0, wait: 0, vr: 0 });
@@ -102,7 +102,7 @@ function SignalLog({ months, sysId }) {
   const w = done.filter((x) => x.out.w === 1).length, v = done.filter((x) => x.out.v === 1).length;
   const withO = done.filter((x) => x.o);
   const pl = withO.reduce((a, x) => a + (x.out.w * (x.o - 1) - (1 - x.out.w - x.out.v)), 0);
-  const names = { ...Object.fromEntries(allSystems().map((s) => [s.id, s.name])), suzgec: SZ_NAME, 'suzgec-aday': SZA_NAME, esles: 'Oran eşleştirme (±0,01, hepsinde aynı çıkanlar)', 'dis-dh-iyms': 'Eski İY/MS takım sistemi (16.12’de kaldırıldı)' };
+  const names = { ...Object.fromEntries(allSystems().map((s) => [s.id, s.name])), suzgec: SZ_NAME, 'suzgec-aday': SZA_NAME, esles: 'Oran eşleştirme — eski kural (Avrupa oranı, MS 1+MS 2; 18.12’de değişti)', 'esles-iddaa': 'Oran eşleştirme (iddaa arşivi, en az 3 oran)', 'dis-dh-iyms': 'Eski İY/MS takım sistemi (16.12’de kaldırıldı)' };
   return (
     <div>
       <div class="chips">{months.map((m) => <button class={m === mon ? 'on' : ''} onClick={() => setMon(m)}>{m}</button>)}</div>
